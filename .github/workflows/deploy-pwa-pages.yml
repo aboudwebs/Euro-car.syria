@@ -50,7 +50,7 @@ jobs:
           FIREBASE_WEB_PROJECT_ID: ${{ vars.FIREBASE_WEB_PROJECT_ID }}
           FIREBASE_WEB_STORAGE_BUCKET: ${{ vars.FIREBASE_WEB_STORAGE_BUCKET }}
         run: |
-          flutter build web --release --no-pub --base-href /Euro-car.syria/ \
+          flutter build web --release --no-pub --base-href /app/ \
             --dart-define=FIREBASE_WEB_API_KEY="$FIREBASE_WEB_API_KEY" \
             --dart-define=FIREBASE_WEB_APP_ID="$FIREBASE_WEB_APP_ID" \
             --dart-define=FIREBASE_WEB_AUTH_DOMAIN="$FIREBASE_WEB_AUTH_DOMAIN" \

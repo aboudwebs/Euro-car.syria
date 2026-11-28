@@ -3,7 +3,7 @@
 // Anything that mirrors the web app (brand lists, governorates, limits) is kept here in one place so the
 // two clients stay consistent. The server remains the authority for every rule below.
 
-import 'package:flutter/foundation.dart' show kReleaseMode;
+import 'package:flutter/foundation.dart' show kIsWeb, kReleaseMode;
 
 const String googleServerClientId = String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID');
 
@@ -34,8 +34,12 @@ String resolveApiBase(String configured, {required bool release}) {
   return url.isEmpty ? defaultApiBase : url;
 }
 
-/// Base URL of the Euro Parts API used by the app (see [resolveApiBase]).
-final String apiBase = resolveApiBase(configuredApiBase, release: kReleaseMode);
+/// The PWA is served by the same Next.js origin as its API. This keeps HttpOnly session cookies
+/// first-party in Safari and avoids cross-origin credentialed requests. Native clients retain the
+/// configured production API URL unchanged.
+final String apiBase = kIsWeb
+    ? Uri.base.origin
+    : resolveApiBase(configuredApiBase, release: kReleaseMode);
 
 /// Shortest NEW password (registration, password reset, password change). The server enforces the same 8.
 const int minNewPasswordLength = 8;

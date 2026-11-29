@@ -62,9 +62,9 @@ def main() -> None:
     html = html.replace("<title>euro_cars</title>", "<title>Euro Parts</title>")
     html = html.replace('href="icons/Icon-192.png"', 'href="apple-touch-icon.png"')
     if 'name="viewport"' not in html:
-        html = html.replace('<meta charset="UTF-8">', '<meta charset="UTF-8">\\n  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">')
+        html = html.replace('<meta charset="UTF-8">', '<meta charset="UTF-8">\n  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">')
     if 'name="theme-color"' not in html:
-        html = html.replace('<meta charset="UTF-8">', '<meta charset="UTF-8">\\n  <meta name="theme-color" content="#06080E">')
+        html = html.replace('<meta charset="UTF-8">', '<meta charset="UTF-8">\n  <meta name="theme-color" content="#06080E">')
     html = html.replace('name="apple-mobile-web-app-status-bar-style" content="black"', 'name="apple-mobile-web-app-status-bar-style" content="black-translucent"')
 
     install_screen = """

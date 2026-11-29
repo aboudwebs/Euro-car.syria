@@ -27,8 +27,8 @@ def main() -> None:
             "start_url": "/app/",
             "scope": "/app/",
             "display": "standalone",
-            "background_color": #06080E,
-            "theme_color": #06080E,
+            "background_color": "#06080E",
+            "theme_color": "#06080E",
             "description": "Euro Parts - قطع غيار السيارات",
             "orientation": "portrait-primary",
             "prefer_related_applications": False,
@@ -60,7 +60,7 @@ def main() -> None:
     if 'name="viewport"' not in html:
         html = html.replace('<meta charset="UTF-8">', '<meta charset="UTF-8">\n  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">')
     if 'name="theme-color"' not in html:
-        html = html.replace('<meta charset="UTF-8">', '<meta charset="UTF-8">\n  <meta name="theme-color" content=#06080E>')
+        html = html.replace('<meta charset="UTF-8">', '<meta charset="UTF-8">\n  <meta name="theme-color" content="#06080E">')
     html = html.replace('name="apple-mobile-web-app-status-bar-style" content="black"', 'name="apple-mobile-web-app-status-bar-style" content="black-translucent"')
 
     install_screen = """

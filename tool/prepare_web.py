@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 from PIL import Image
@@ -19,13 +20,19 @@ def main() -> None:
     if not SOURCE_ICON.is_file() or not MANIFEST.is_file() or not INDEX.is_file():
         raise SystemExit("prepare_web.py: generated web project or EURO master icon is missing")
 
+    base_path = os.environ.get("EURO_PWA_BASE_PATH", "/app/").strip()
+    if not base_path.startswith("/"):
+        base_path = "/" + base_path
+    if not base_path.endswith("/"):
+        base_path += "/"
+
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     manifest.update(
         {
             "name": "Euro Parts",
             "short_name": "Euro Parts",
-            "start_url": "/app/",
-            "scope": "/app/",
+            "start_url": base_path,
+            "scope": base_path,
             "display": "standalone",
             "background_color": "#06080E",
             "theme_color": "#06080E",
@@ -42,10 +49,7 @@ def main() -> None:
 
     with Image.open(SOURCE_ICON) as source:
         image = source.convert("RGBA")
-        for size, name in (
-            (192, "Icon-192.png"),
-            (512, "Icon-512.png"),
-        ):
+        for size, name in ((192, "Icon-192.png"), (512, "Icon-512.png")):
             target = WEB / "icons" / name
             target.parent.mkdir(parents=True, exist_ok=True)
             image.resize((size, size), Image.Resampling.LANCZOS).save(target, format="PNG")
@@ -58,9 +62,9 @@ def main() -> None:
     html = html.replace("<title>euro_cars</title>", "<title>Euro Parts</title>")
     html = html.replace('href="icons/Icon-192.png"', 'href="apple-touch-icon.png"')
     if 'name="viewport"' not in html:
-        html = html.replace('<meta charset="UTF-8">', '<meta charset="UTF-8">\n  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">')
+        html = html.replace('<meta charset="UTF-8">', '<meta charset="UTF-8">\\n  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">')
     if 'name="theme-color"' not in html:
-        html = html.replace('<meta charset="UTF-8">', '<meta charset="UTF-8">\n  <meta name="theme-color" content="#06080E">')
+        html = html.replace('<meta charset="UTF-8">', '<meta charset="UTF-8">\\n  <meta name="theme-color" content="#06080E">')
     html = html.replace('name="apple-mobile-web-app-status-bar-style" content="black"', 'name="apple-mobile-web-app-status-bar-style" content="black-translucent"')
 
     install_screen = """
@@ -94,18 +98,9 @@ def main() -> None:
       </div>
       <h1>خلّي EURO على شاشتك الرئيسية</h1>
       <p class="intro">ثبّت التطبيق مرة واحدة لتفتحه لاحقاً مباشرةً من أيقونته، بتجربة مستقلة تشبه التطبيقات.</p>
-      <div class="step">
-        <span class="num">1</span>
-        <div><strong>اضغط على زر المشاركة</strong><p>من أسفل شاشة Safari، اضغط على رمز المشاركة <span class="share-symbol">↑</span>.</p></div>
-      </div>
-      <div class="step">
-        <span class="num">2</span>
-        <div><strong>اختر «إضافة إلى الشاشة الرئيسية»</strong><p>قد تحتاج إلى النزول قليلاً ضمن قائمة المشاركة حتى يظهر الخيار.</p></div>
-      </div>
-      <div class="step">
-        <span class="num">3</span>
-        <div><strong>اضغط «إضافة»</strong><p>ستظهر أيقونة Euro Parts على شاشة iPhone الرئيسية.</p></div>
-      </div>
+      <div class="step"><span class="num">1</span><div><strong>اضغط على زر المشاركة</strong><p>من أسفل شاشة Safari، اضغط على رمز المشاركة <span class="share-symbol">↑</span>.</p></div></div>
+      <div class="step"><span class="num">2</span><div><strong>اختر «إضافة إلى الشاشة الرئيسية»</strong><p>قد تحتاج إلى النزول قليلاً ضمن قائمة المشاركة حتى يظهر الخيار.</p></div></div>
+      <div class="step"><span class="num">3</span><div><strong>اضغط «إضافة»</strong><p>ستظهر أيقونة Euro Parts على شاشة iPhone الرئيسية.</p></div></div>
       <div class="foot">بعد الإضافة، ارجع إلى الشاشة الرئيسية وافتح Euro Parts من الأيقونة الجديدة. لا تحتاج إلى تكرار هذه الخطوات.</div>
     </div>
   </section>

@@ -16,7 +16,7 @@ Future<void> initializeFirebaseWebIfConfigured() async {
   // Whitespace (including an encoded space) makes Firebase's auth iframe URL invalid.
   final apiKey = _apiKey.trim();
   final appId = _appId.trim();
-  final authDomain = _authDomain.replaceAll(RegExp(r'\\s|%20', caseSensitive: false), '');
+  final authDomain = _authDomain.replaceAll(RegExp(r'\s|%20', caseSensitive: false), '');
   final messagingSenderId = _messagingSenderId.trim();
   final projectId = _projectId.trim();
   final storageBucket = _storageBucket.trim();

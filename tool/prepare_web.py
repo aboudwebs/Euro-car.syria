@@ -38,7 +38,7 @@ def main() -> None:
         {"src": "icons/Icon-192.png", "sizes": "192x192", "type": "image/png"},
         {"src": "icons/Icon-512.png", "sizes": "512x512", "type": "image/png"},
     ]
-    MANIFEST.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+    MANIFEST.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     with Image.open(SOURCE_ICON) as source:
         image = source.convert("RGBA")
@@ -58,9 +58,9 @@ def main() -> None:
     html = html.replace("<title>euro_cars</title>", "<title>Euro Parts</title>")
     html = html.replace('href="icons/Icon-192.png"', 'href="apple-touch-icon.png"')
     if 'name="viewport"' not in html:
-        html = html.replace('<meta charset="UTF-8">', '<meta charset="UTF-8">\\n  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">')
+        html = html.replace('<meta charset="UTF-8">', '<meta charset="UTF-8">\n  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">')
     if 'name="theme-color"' not in html:
-        html = html.replace('<meta charset="UTF-8">', '<meta charset="UTF-8">\\n  <meta name="theme-color" content="#0b1315">')
+        html = html.replace('<meta charset="UTF-8">', '<meta charset="UTF-8">\n  <meta name="theme-color" content="#0b1315">')
     html = html.replace('name="apple-mobile-web-app-status-bar-style" content="black"', 'name="apple-mobile-web-app-status-bar-style" content="black-translucent"')
 
     install_screen = """

@@ -10,6 +10,7 @@ ARG FIREBASE_WEB_STORAGE_BUCKET
 
 ENV DEBIAN_FRONTEND=noninteractive
 ENV EURO_PWA_BASE_PATH=/
+ENV TAR_OPTIONS=--no-same-owner
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates curl git unzip xz-utils zip libglu1-mesa python3 python3-pip \
@@ -22,7 +23,9 @@ RUN flutter --version
 WORKDIR /workspace
 COPY . .
 RUN python3 -m pip install --break-system-packages Pillow \
-    && flutter create --platforms=web . \
+    && flutter create --platforms=web --project-name euro_cars /tmp/euro_web_scaffold \
+    && mkdir -p web \
+    && cp -a /tmp/euro_web_scaffold/web/. web/ \
     && python3 tool/prepare_web.py \
     && flutter pub get \
     && flutter build web --release --no-pub --base-href / \

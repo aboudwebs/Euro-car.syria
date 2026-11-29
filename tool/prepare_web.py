@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Apply EURO branding and iPhone home-screen metadata to the generated Flutter Web project."""
+"""Apply EURO branding, iPhone home-screen metadata, and the install landing screen."""
 
 from __future__ import annotations
 
@@ -38,7 +38,7 @@ def main() -> None:
         {"src": "icons/Icon-192.png", "sizes": "192x192", "type": "image/png"},
         {"src": "icons/Icon-512.png", "sizes": "512x512", "type": "image/png"},
     ]
-    MANIFEST.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    MANIFEST.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
 
     with Image.open(SOURCE_ICON) as source:
         image = source.convert("RGBA")
@@ -58,10 +58,83 @@ def main() -> None:
     html = html.replace("<title>euro_cars</title>", "<title>Euro Parts</title>")
     html = html.replace('href="icons/Icon-192.png"', 'href="apple-touch-icon.png"')
     if 'name="viewport"' not in html:
-        html = html.replace('<meta charset="UTF-8">', '<meta charset="UTF-8">\n  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">')
+        html = html.replace('<meta charset="UTF-8">', '<meta charset="UTF-8">\\n  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">')
     if 'name="theme-color"' not in html:
-        html = html.replace('<meta charset="UTF-8">', '<meta charset="UTF-8">\n  <meta name="theme-color" content="#0b1315">')
+        html = html.replace('<meta charset="UTF-8">', '<meta charset="UTF-8">\\n  <meta name="theme-color" content="#0b1315">')
     html = html.replace('name="apple-mobile-web-app-status-bar-style" content="black"', 'name="apple-mobile-web-app-status-bar-style" content="black-translucent"')
+
+    install_screen = """
+  <style>
+    #euro-install-screen {
+      position: fixed; inset: 0; z-index: 99999; display: none; overflow-y: auto;
+      box-sizing: border-box; padding: max(34px, env(safe-area-inset-top)) 24px max(30px, env(safe-area-inset-bottom));
+      background: radial-gradient(ellipse at 50% 0%, #173337 0%, #0b1315 58%);
+      color: #f5f8f7; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      direction: rtl; text-align: right;
+    }
+    #euro-install-screen .wrap { width: 100%; max-width: 430px; margin: 0 auto; }
+    #euro-install-screen .brand { display: flex; align-items: center; gap: 13px; margin: 8px 0 42px; }
+    #euro-install-screen .brand img { width: 58px; height: 58px; border-radius: 15px; }
+    #euro-install-screen .brand strong { display: block; font-size: 19px; letter-spacing: .3px; }
+    #euro-install-screen .brand span { color: #9fb5b2; font-size: 12px; }
+    #euro-install-screen h1 { font-size: 27px; line-height: 1.45; margin: 0 0 10px; }
+    #euro-install-screen .intro { color: #b6c6c3; line-height: 1.9; margin: 0 0 27px; font-size: 14px; }
+    #euro-install-screen .step { display: flex; gap: 14px; align-items: flex-start; padding: 16px 0; border-top: 1px solid #263638; }
+    #euro-install-screen .num { flex: 0 0 30px; height: 30px; display: grid; place-items: center; border-radius: 9px; background: #173d3a; color: #77e0cb; font-weight: 700; }
+    #euro-install-screen .step strong { display: block; margin: 1px 0 5px; font-size: 15px; }
+    #euro-install-screen .step p { margin: 0; color: #a9bfbb; font-size: 13px; line-height: 1.8; }
+    #euro-install-screen .share-symbol { display: inline-flex; vertical-align: middle; align-items: center; justify-content: center; width: 24px; height: 24px; margin: 0 3px; border: 1px solid #78918d; border-radius: 6px; color: #d7e8e4; font-size: 17px; }
+    #euro-install-screen .foot { margin-top: 24px; padding: 14px 16px; border: 1px solid #284541; border-radius: 13px; color: #9fbab5; background: #102321; font-size: 12px; line-height: 1.8; }
+  </style>
+  <section id="euro-install-screen" aria-label="تعليمات تثبيت Euro Parts">
+    <div class="wrap">
+      <div class="brand">
+        <img src="apple-touch-icon.png" alt="Euro Parts">
+        <div><strong>EURO PARTS</strong><span>قطع غيار السيارات</span></div>
+      </div>
+      <h1>خلّي EURO على شاشتك الرئيسية</h1>
+      <p class="intro">ثبّت التطبيق مرة واحدة لتفتحه لاحقاً مباشرةً من أيقونته، بتجربة مستقلة تشبه التطبيقات.</p>
+      <div class="step">
+        <span class="num">1</span>
+        <div><strong>اضغط على زر المشاركة</strong><p>من أسفل شاشة Safari، اضغط على رمز المشاركة <span class="share-symbol">↑</span>.</p></div>
+      </div>
+      <div class="step">
+        <span class="num">2</span>
+        <div><strong>اختر «إضافة إلى الشاشة الرئيسية»</strong><p>قد تحتاج إلى النزول قليلاً ضمن قائمة المشاركة حتى يظهر الخيار.</p></div>
+      </div>
+      <div class="step">
+        <span class="num">3</span>
+        <div><strong>اضغط «إضافة»</strong><p>ستظهر أيقونة Euro Parts على شاشة iPhone الرئيسية.</p></div>
+      </div>
+      <div class="foot">بعد الإضافة، ارجع إلى الشاشة الرئيسية وافتح Euro Parts من الأيقونة الجديدة. لا تحتاج إلى تكرار هذه الخطوات.</div>
+    </div>
+  </section>
+  <script>
+    (function () {
+      var isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+        (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      var isStandalone = window.navigator.standalone === true ||
+        window.matchMedia("(display-mode: standalone)").matches;
+      var installScreen = document.getElementById("euro-install-screen");
+      var bootFlutter = function () {
+        var script = document.createElement("script");
+        script.src = "flutter_bootstrap.js";
+        script.async = true;
+        document.body.appendChild(script);
+      };
+      if (isIOS && !isStandalone) {
+        installScreen.style.display = "block";
+      } else {
+        bootFlutter();
+      }
+    })();
+  </script>
+"""
+
+    bootstrap = '<script src="flutter_bootstrap.js" async></script>'
+    if bootstrap not in html:
+        raise SystemExit("prepare_web.py: expected Flutter bootstrap script was not found")
+    html = html.replace(bootstrap, install_screen)
     INDEX.write_text(html, encoding="utf-8")
 
 

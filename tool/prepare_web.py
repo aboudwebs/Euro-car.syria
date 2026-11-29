@@ -27,8 +27,8 @@ def main() -> None:
             "start_url": "/app/",
             "scope": "/app/",
             "display": "standalone",
-            "background_color": "#0b1315",
-            "theme_color": "#0b1315",
+            "background_color": #06080E,
+            "theme_color": #06080E,
             "description": "Euro Parts - قطع غيار السيارات",
             "orientation": "portrait-primary",
             "prefer_related_applications": False,
@@ -60,7 +60,7 @@ def main() -> None:
     if 'name="viewport"' not in html:
         html = html.replace('<meta charset="UTF-8">', '<meta charset="UTF-8">\n  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">')
     if 'name="theme-color"' not in html:
-        html = html.replace('<meta charset="UTF-8">', '<meta charset="UTF-8">\n  <meta name="theme-color" content="#0b1315">')
+        html = html.replace('<meta charset="UTF-8">', '<meta charset="UTF-8">\n  <meta name="theme-color" content=#06080E>')
     html = html.replace('name="apple-mobile-web-app-status-bar-style" content="black"', 'name="apple-mobile-web-app-status-bar-style" content="black-translucent"')
 
     install_screen = """
@@ -68,7 +68,7 @@ def main() -> None:
     #euro-install-screen {
       position: fixed; inset: 0; z-index: 99999; display: none; overflow-y: auto;
       box-sizing: border-box; padding: max(34px, env(safe-area-inset-top)) 24px max(30px, env(safe-area-inset-bottom));
-      background: radial-gradient(ellipse at 50% 0%, #173337 0%, #0b1315 58%);
+      background: radial-gradient(ellipse at 50% 0%, #122B4A 0%, #06080E 58%);
       color: #f5f8f7; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       direction: rtl; text-align: right;
     }
@@ -76,15 +76,15 @@ def main() -> None:
     #euro-install-screen .brand { display: flex; align-items: center; gap: 13px; margin: 8px 0 42px; }
     #euro-install-screen .brand img { width: 58px; height: 58px; border-radius: 15px; }
     #euro-install-screen .brand strong { display: block; font-size: 19px; letter-spacing: .3px; }
-    #euro-install-screen .brand span { color: #9fb5b2; font-size: 12px; }
+    #euro-install-screen .brand span { color: #AFC7E4; font-size: 12px; }
     #euro-install-screen h1 { font-size: 27px; line-height: 1.45; margin: 0 0 10px; }
     #euro-install-screen .intro { color: #b6c6c3; line-height: 1.9; margin: 0 0 27px; font-size: 14px; }
-    #euro-install-screen .step { display: flex; gap: 14px; align-items: flex-start; padding: 16px 0; border-top: 1px solid #263638; }
-    #euro-install-screen .num { flex: 0 0 30px; height: 30px; display: grid; place-items: center; border-radius: 9px; background: #173d3a; color: #77e0cb; font-weight: 700; }
+    #euro-install-screen .step { display: flex; gap: 14px; align-items: flex-start; padding: 16px 0; border-top: 1px solid #1B2A40; }
+    #euro-install-screen .num { flex: 0 0 30px; height: 30px; display: grid; place-items: center; border-radius: 9px; background: #122B4A; color: #68B5FF; font-weight: 700; }
     #euro-install-screen .step strong { display: block; margin: 1px 0 5px; font-size: 15px; }
-    #euro-install-screen .step p { margin: 0; color: #a9bfbb; font-size: 13px; line-height: 1.8; }
-    #euro-install-screen .share-symbol { display: inline-flex; vertical-align: middle; align-items: center; justify-content: center; width: 24px; height: 24px; margin: 0 3px; border: 1px solid #78918d; border-radius: 6px; color: #d7e8e4; font-size: 17px; }
-    #euro-install-screen .foot { margin-top: 24px; padding: 14px 16px; border: 1px solid #284541; border-radius: 13px; color: #9fbab5; background: #102321; font-size: 12px; line-height: 1.8; }
+    #euro-install-screen .step p { margin: 0; color: #AFC7E4; font-size: 13px; line-height: 1.8; }
+    #euro-install-screen .share-symbol { display: inline-flex; vertical-align: middle; align-items: center; justify-content: center; width: 24px; height: 24px; margin: 0 3px; border: 1px solid #55708F; border-radius: 6px; color: #EAF3FF; font-size: 17px; }
+    #euro-install-screen .foot { margin-top: 24px; padding: 14px 16px; border: 1px solid #24456B; border-radius: 13px; color: #AFC7E4; background: #0B1424; font-size: 12px; line-height: 1.8; }
   </style>
   <section id="euro-install-screen" aria-label="تعليمات تثبيت Euro Parts">
     <div class="wrap">

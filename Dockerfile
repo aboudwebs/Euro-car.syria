@@ -1,0 +1,40 @@
+# Build the isolated EURO customer PWA. Android builds and configuration are untouched.
+FROM ubuntu:24.04 AS build
+
+ARG FIREBASE_WEB_API_KEY
+ARG FIREBASE_WEB_APP_ID
+ARG FIREBASE_WEB_AUTH_DOMAIN
+ARG FIREBASE_WEB_MESSAGING_SENDER_ID
+ARG FIREBASE_WEB_PROJECT_ID
+ARG FIREBASE_WEB_STORAGE_BUCKET
+
+ENV DEBIAN_FRONTEND=noninteractive
+ENV EURO_PWA_BASE_PATH=/
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates curl git unzip xz-utils zip libglu1-mesa python3 python3-pip \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN git clone --depth 1 --branch 3.47.9 https://github.com/flutter/flutter.git /opt/flutter
+ENV PATH="/opt/flutter/bin:/opt/flutter/bin/cache/dart-sdk/bin:${PATH}"
+RUN flutter --version
+
+WORKDIR /workspace
+COPY . .
+RUN python3 -m pip install --break-system-packages Pillow \
+    && flutter create --platforms=web . \
+    && python3 tool/prepare_web.py \
+    && flutter pub get \
+    && flutter build web --release --no-pub --base-href / \
+      --dart-define=FIREBASE_WEB_API_KEY="${FIREBASE_WEB_API_KEY}" \
+      --dart-define=FIREBASE_WEB_APP_ID="${FIREBASE_WEB_APP_ID}" \
+      --dart-define=FIREBASE_WEB_AUTH_DOMAIN="${FIREBASE_WEB_AUTH_DOMAIN}" \
+      --dart-define=FIREBASE_WEB_MESSAGING_SENDER_ID="${FIREBASE_WEB_MESSAGING_SENDER_ID}" \
+      --dart-define=FIREBASE_WEB_PROJECT_ID="${FIREBASE_WEB_PROJECT_ID}" \
+      --dart-define=FIREBASE_WEB_STORAGE_BUCKET="${FIREBASE_WEB_STORAGE_BUCKET}"
+
+FROM nginx:1.27-alpine
+COPY deploy/render/nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /workspace/build/web /usr/share/nginx/html
+EXPOSE 10000
+CMD ["nginx", "-g", "daemon off;"]

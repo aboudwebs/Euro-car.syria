@@ -65,10 +65,11 @@ def main() -> None:
     # a browser default that can render the page at a desktop-sized layout width.
     import re
     viewport_tag = '<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">'
-    if re.search(r'<meta\\s+name=["\\']viewport["\\'][^>]*>', html, flags=re.IGNORECASE):
-        html = re.sub(r'<meta\\s+name=["\\']viewport["\\'][^>]*>', viewport_tag, html, count=1, flags=re.IGNORECASE)
+    viewport_pattern = r"""<meta\s+name=["']viewport["'][^>]*>"""
+    if re.search(viewport_pattern, html, flags=re.IGNORECASE):
+        html = re.sub(viewport_pattern, viewport_tag, html, count=1, flags=re.IGNORECASE)
     else:
-        html = html.replace('<meta charset="UTF-8">', '<meta charset="UTF-8">\\n  ' + viewport_tag)
+        html = html.replace('<meta charset="UTF-8">', '<meta charset="UTF-8">\n  ' + viewport_tag)
     if 'name="theme-color"' not in html:
         html = html.replace('<meta charset="UTF-8">', '<meta charset="UTF-8">\n  <meta name="theme-color" content="#06080E">')
     html = html.replace('name="apple-mobile-web-app-status-bar-style" content="black"', 'name="apple-mobile-web-app-status-bar-style" content="black-translucent"')

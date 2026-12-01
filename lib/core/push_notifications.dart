@@ -150,6 +150,15 @@ class PushNotifications {
     );
   }
 
+  static Future<void> initializeWeb() async {
+    if (!kIsWeb || _initialized) return;
+    if (Firebase.apps.isEmpty) await Firebase.initializeApp();
+    FirebaseMessaging.instance.onTokenRefresh.listen((token) {
+      _tokenRefreshHandler?.call(token);
+    });
+    _initialized = true;
+  }
+
   static Future<bool> webPermissionGranted() async {
     if (!kIsWeb) return false;
     try {

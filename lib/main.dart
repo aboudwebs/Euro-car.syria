@@ -21,7 +21,11 @@ Future<void> main() async {
     }
   }
   try {
-    if (!kIsWeb) await PushNotifications.initialize();
+    if (kIsWeb) {
+      await PushNotifications.initializeWeb();
+    } else {
+      await PushNotifications.initialize();
+    }
   } catch (error) {
     // Push is optional; Firebase setup must never prevent sign-in or offline app use.
     debugPrint('Euro Parts push initialization failed: $error');

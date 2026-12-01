@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart' hide Text;
 
 import '../../core/models.dart';
@@ -50,6 +51,38 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
             children: <Widget>[
+              if (kIsWeb)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Panel(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        Text(
+                          'فعّل إشعارات الجهاز لتصلك تحديثات الطلبات حتى عندما يكون التطبيق مغلقاً.',
+                          style: TextStyle(color: p.text, height: 1.6),
+                        ),
+                        const SizedBox(height: 10),
+                        FilledButton.icon(
+                          onPressed: () async {
+                            final enabled = await state.enableWebPushNotifications();
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(enabled
+                                    ? 'تم تفعيل الإشعارات على هذا الجهاز'
+                                    : 'لم يتم تفعيل الإشعارات. تحقق من إذن المتصفح ثم حاول مجدداً.'),
+                              ),
+                            );
+                          },
+                          icon: const Icon(Icons.notifications_active_outlined),
+                          label: const Text('تفعيل إشعارات الجهاز'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               if (state.notificationsError != null)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),

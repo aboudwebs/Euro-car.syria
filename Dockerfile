@@ -27,6 +27,10 @@ RUN python3 -m pip install --break-system-packages Pillow \
     && mkdir -p web \
     && cp -a /tmp/euro_web_scaffold/web/. web/ \
     && python3 tool/prepare_web.py \
+    && echo '--- PWA generated viewport ---' \
+    && grep -in 'name="viewport"' web/index.html \
+    && test "$(grep -ic 'name="viewport"' web/index.html)" -eq 1 \
+    && grep -iq 'width=device-width' web/index.html \
     && flutter pub get \
     && flutter build web --release --no-pub --base-href / \
       --dart-define=FIREBASE_WEB_API_KEY="${FIREBASE_WEB_API_KEY}" \

@@ -61,15 +61,18 @@ def main() -> None:
     html = html.replace('content="euro_cars"', 'content="Euro Parts"')
     html = html.replace("<title>euro_cars</title>", "<title>Euro Parts</title>")
     html = html.replace('href="icons/Icon-192.png"', 'href="apple-touch-icon.png"')
-    # Force a real device-width viewport on iPhone/iPad instead of inheriting
-    # a browser default that can render the page at a desktop-sized layout width.
+    # Ignore Flutter's commented viewport example and inject one active viewport tag.
     import re
+    html = re.sub(
+        r"<!--\\s*<meta\\s+name=[\"']viewport[\"'][^>]*>\\s*-->",
+        "",
+        html,
+        flags=re.IGNORECASE,
+    )
     viewport_tag = '<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">'
-    viewport_pattern = r"""<meta\s+name=["']viewport["'][^>]*>"""
-    if re.search(viewport_pattern, html, flags=re.IGNORECASE):
-        html = re.sub(viewport_pattern, viewport_tag, html, count=1, flags=re.IGNORECASE)
-    else:
-        html = html.replace('<meta charset="UTF-8">', '<meta charset="UTF-8">\n  ' + viewport_tag)
+    viewport_pattern = r"""<meta\\s+name=["']viewport["'][^>]*>"""
+    html = re.sub(viewport_pattern, "", html, flags=re.IGNORECASE)
+    html = html.replace('<meta charset="UTF-8">', '<meta charset="UTF-8">\\n  ' + viewport_tag)
     if 'name="theme-color"' not in html:
         html = html.replace('<meta charset="UTF-8">', '<meta charset="UTF-8">\n  <meta name="theme-color" content="#06080E">')
     html = html.replace('name="apple-mobile-web-app-status-bar-style" content="black"', 'name="apple-mobile-web-app-status-bar-style" content="black-translucent"')

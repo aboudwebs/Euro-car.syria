@@ -64,15 +64,15 @@ def main() -> None:
     # Ignore Flutter's commented viewport example and inject one active viewport tag.
     import re
     html = re.sub(
-        r"<!--\\s*<meta\\s+name=[\"']viewport[\"'][^>]*>\\s*-->",
+        r"<!--\s*<meta\s+name=[\"']viewport[\"'][^>]*>\s*-->",
         "",
         html,
         flags=re.IGNORECASE,
     )
     viewport_tag = '<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">'
-    viewport_pattern = r"""<meta\\s+name=["']viewport["'][^>]*>"""
+    viewport_pattern = r"""<meta\s+name=["']viewport["'][^>]*>"""
     html = re.sub(viewport_pattern, "", html, flags=re.IGNORECASE)
-    html = html.replace('<meta charset="UTF-8">', '<meta charset="UTF-8">\\n  ' + viewport_tag)
+    html = html.replace('<meta charset="UTF-8">', '<meta charset="UTF-8">\n  ' + viewport_tag)
     if 'name="theme-color"' not in html:
         html = html.replace('<meta charset="UTF-8">', '<meta charset="UTF-8">\n  <meta name="theme-color" content="#06080E">')
     html = html.replace('name="apple-mobile-web-app-status-bar-style" content="black"', 'name="apple-mobile-web-app-status-bar-style" content="black-translucent"')

@@ -61,8 +61,14 @@ def main() -> None:
     html = html.replace('content="euro_cars"', 'content="Euro Parts"')
     html = html.replace("<title>euro_cars</title>", "<title>Euro Parts</title>")
     html = html.replace('href="icons/Icon-192.png"', 'href="apple-touch-icon.png"')
-    if 'name="viewport"' not in html:
-        html = html.replace('<meta charset="UTF-8">', '<meta charset="UTF-8">\n  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">')
+    # Force a real device-width viewport on iPhone/iPad instead of inheriting
+    # a browser default that can render the page at a desktop-sized layout width.
+    import re
+    viewport_tag = '<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">'
+    if re.search(r'<meta\\s+name=["\\']viewport["\\'][^>]*>', html, flags=re.IGNORECASE):
+        html = re.sub(r'<meta\\s+name=["\\']viewport["\\'][^>]*>', viewport_tag, html, count=1, flags=re.IGNORECASE)
+    else:
+        html = html.replace('<meta charset="UTF-8">', '<meta charset="UTF-8">\\n  ' + viewport_tag)
     if 'name="theme-color"' not in html:
         html = html.replace('<meta charset="UTF-8">', '<meta charset="UTF-8">\n  <meta name="theme-color" content="#06080E">')
     html = html.replace('name="apple-mobile-web-app-status-bar-style" content="black"', 'name="apple-mobile-web-app-status-bar-style" content="black-translucent"')
@@ -70,13 +76,22 @@ def main() -> None:
     install_screen = """
   <style>
     #euro-install-screen {
-      position: fixed; inset: 0; z-index: 99999; display: none; overflow-y: auto;
-      box-sizing: border-box; padding: max(34px, env(safe-area-inset-top)) 24px max(30px, env(safe-area-inset-bottom));
+      position: fixed; inset: 0; z-index: 99999; display: none; overflow-x: hidden; overflow-y: auto;
+      width: 100%; min-height: 100vh; min-height: 100dvh;
+      box-sizing: border-box;
+      padding: max(24px, env(safe-area-inset-top)) clamp(14px, 5vw, 24px) max(24px, env(safe-area-inset-bottom));
       background: radial-gradient(ellipse at 50% 0%, #122B4A 0%, #06080E 58%);
       color: #f5f8f7; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       direction: rtl; text-align: right;
     }
-    #euro-install-screen .wrap { width: 100%; max-width: 430px; margin: 0 auto; }
+    #euro-install-screen .wrap { width: 100%; max-width: 430px; margin: 0 auto; box-sizing: border-box; }
+    @media (max-width: 360px) {
+      #euro-install-screen .brand { gap: 10px; margin-bottom: 30px; }
+      #euro-install-screen .brand img { width: 50px; height: 50px; }
+      #euro-install-screen h1 { font-size: 23px; }
+      #euro-install-screen .step { gap: 10px; }
+      #euro-install-screen .step p { font-size: 12px; }
+    }
     #euro-install-screen .brand { display: flex; align-items: center; gap: 13px; margin: 8px 0 42px; }
     #euro-install-screen .brand img { width: 58px; height: 58px; border-radius: 15px; }
     #euro-install-screen .brand strong { display: block; font-size: 19px; letter-spacing: .3px; }

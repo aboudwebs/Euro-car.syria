@@ -47,6 +47,51 @@ def main() -> None:
     ]
     MANIFEST.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
+    firebase_config = {
+        "apiKey": os.environ.get("FIREBASE_WEB_API_KEY", "").strip(),
+        "authDomain": os.environ.get("FIREBASE_WEB_AUTH_DOMAIN", "").strip(),
+        "projectId": os.environ.get("FIREBASE_WEB_PROJECT_ID", "").strip(),
+        "storageBucket": os.environ.get("FIREBASE_WEB_STORAGE_BUCKET", "").strip(),
+        "messagingSenderId": os.environ.get("FIREBASE_WEB_MESSAGING_SENDER_ID", "").strip(),
+        "appId": os.environ.get("FIREBASE_WEB_APP_ID", "").strip(),
+    }
+    if all(firebase_config.values()):
+        service_worker = """importScripts("https://www.gstatic.com/firebasejs/12.6.0/firebase-app-compat.js");
+importScripts("https://www.gstatic.com/firebasejs/12.6.0/firebase-messaging-compat.js");
+firebase.initializeApp(CONFIG_PLACEHOLDER);
+const messaging = firebase.messaging();
+messaging.onBackgroundMessage((payload) => {
+  // Notification payloads are displayed by FCM automatically; only display data-only pushes here.
+  if (payload.notification) return;
+  const data = payload.data || {};
+  const title = data.title || "Euro Parts";
+  const body = data.body || "";
+  if (!body) return;
+  self.registration.showNotification(title, {
+    body,
+    icon: "/icons/Icon-192.png",
+    badge: "/icons/Icon-192.png",
+    data: { url: "/" }
+  });
+});
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = new URL((event.notification.data && event.notification.data.url) || "/", self.location.origin).href;
+  event.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windows) => {
+    for (const client of windows) {
+      if ("focus" in client) {
+        client.navigate(target);
+        return client.focus();
+      }
+    }
+    return self.clients.openWindow(target);
+  }));
+});
+""".replace("CONFIG_PLACEHOLDER", json.dumps(firebase_config, ensure_ascii=False))
+        (WEB / "firebase-messaging-sw.js").write_text(service_worker, encoding="utf-8")
+    else:
+        print("Firebase web config incomplete; background push worker was not generated.")
+
     with Image.open(SOURCE_ICON) as source:
         image = source.convert("RGBA")
         for size, name in ((192, "Icon-192.png"), (512, "Icon-512.png")):

@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -13,6 +15,7 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 }
 
 class PushNotifications {
+  static const String _webVapidKey = String.fromEnvironment('FIREBASE_WEB_VAPID_KEY');
   static const String channelId = 'euro_cars_notifications';
   static const AndroidNotificationChannel _channel = AndroidNotificationChannel(
     channelId,
@@ -147,9 +150,20 @@ class PushNotifications {
     );
   }
 
+  static Future<bool> webPermissionGranted() async {
+    if (!kIsWeb) return false;
+    try {
+      final settings = await FirebaseMessaging.instance.getNotificationSettings();
+      return settings.authorizationStatus == AuthorizationStatus.authorized ||
+          settings.authorizationStatus == AuthorizationStatus.provisional;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static Future<String?> currentToken() async {
     try {
-      return await FirebaseMessaging.instance.getToken();
+      return await FirebaseMessaging.instance.getToken(vapidKey: kIsWeb ? _webVapidKey : null);
     } catch (_) {
       return null;
     }
@@ -159,7 +173,7 @@ class PushNotifications {
     try {
       final FirebaseMessaging messaging = FirebaseMessaging.instance;
       await messaging.requestPermission(alert: true, badge: true, sound: true);
-      return await messaging.getToken();
+      return await messaging.getToken(vapidKey: kIsWeb ? _webVapidKey : null);
     } catch (_) {
       return null;
     }

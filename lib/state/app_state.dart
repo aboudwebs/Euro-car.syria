@@ -462,19 +462,31 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _registerPushToken() async {
-    if (kIsWeb) return;
+    if (kIsWeb && !await PushNotifications.webPermissionGranted()) return;
     final int epoch = _epoch;
-    final String? pushToken = await PushNotifications.requestPermissionAndGetToken();
+    final String? pushToken = kIsWeb
+        ? await PushNotifications.currentToken()
+        : await PushNotifications.requestPermissionAndGetToken();
     if (pushToken == null || pushToken.isEmpty || epoch != _epoch || !isSignedIn) return;
     await _registerRefreshedPushToken(pushToken);
   }
 
+  /// Called only from the explicit web notification opt-in button.
+  Future<bool> enableWebPushNotifications() async {
+    if (!kIsWeb || !isSignedIn) return false;
+    final int epoch = _epoch;
+    final String? pushToken = await PushNotifications.requestPermissionAndGetToken();
+    if (pushToken == null || pushToken.isEmpty || epoch != _epoch || !isSignedIn) return false;
+    await _registerRefreshedPushToken(pushToken);
+    return true;
+  }
+
   Future<void> _registerRefreshedPushToken(String pushToken) async {
-    if (kIsWeb || pushToken.isEmpty || !isSignedIn) return;
+    if (pushToken.isEmpty || !isSignedIn) return;
     try {
       await api.postJson('/api/push/register', <String, dynamic>{
         'token': pushToken,
-        'platform': platform_info.isIOS ? 'ios' : 'android',
+        'platform': kIsWeb ? 'web' : (platform_info.isIOS ? 'ios' : 'android'),
       });
     } catch (_) {
       // Push registration is best-effort; it must never block sign-in or app startup.
@@ -482,7 +494,6 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _unregisterPushToken(String pushToken) async {
-    if (kIsWeb) return;
     try {
       await api.deleteJson('/api/push/register?token=${Uri.encodeQueryComponent(pushToken)}');
     } catch (_) {

@@ -50,19 +50,21 @@ class _SupportScreenState extends State<SupportScreen> {
     if (mounted) setState(() { _loading = true; _error = null; });
     try {
       final api = AppScope.read(context).api;
-      final results = await Future.wait(<Future<Map<String, dynamic>>>[
-        api.getJson('/api/support/tickets'),
-        api.getJson('/api/support/config', auth: false),
-      ]);
-      final rawTickets = results[0]['tickets'];
-      final rawConfig = results[1];
+      final ticketData = await api.getJson('/api/support/tickets');
+      Map<String, dynamic> configData = <String, dynamic>{};
+      try {
+        configData = await api.getJson('/api/support/config', auth: false);
+      } catch (_) {
+        // WhatsApp is optional; ticket support must remain available if contact settings are unavailable.
+      }
+      final rawTickets = ticketData['tickets'];
       if (!mounted) return;
       setState(() {
         _tickets = rawTickets is List
             ? rawTickets.whereType<Map>().map((e) => _Ticket.fromJson(Map<String, dynamic>.from(e))).toList()
             : <_Ticket>[];
-        _whatsapp = rawConfig['whatsappPhone']?.toString();
-        _whatsappMessage = rawConfig['message']?.toString() ?? _whatsappMessage;
+        _whatsapp = configData['whatsappPhone']?.toString();
+        _whatsappMessage = configData['message']?.toString() ?? _whatsappMessage;
         _loading = false;
       });
     } on ApiException catch (e) {

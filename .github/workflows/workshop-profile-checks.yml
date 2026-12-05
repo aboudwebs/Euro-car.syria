@@ -1,8 +1,9 @@
-name: Workshop profile checks
+name: Workshop profile checks (analysis and tests only)
 
 on:
   push:
     branches: ["feature/workshop-profile-and-account"]
+  workflow_dispatch:
 
 permissions:
   contents: read

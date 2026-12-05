@@ -68,12 +68,13 @@ ThemeData buildTheme(Brightness brightness) {
     ),
     // The glass bottom bar: a translucent fill over the backdrop, a hairline on top, the active tab in the accent.
     navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: p.barBg,
+      backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
       shadowColor: Colors.transparent,
-      indicatorColor: Colors.transparent,
+      indicatorColor: p.accent.withValues(alpha: 0.12),
+      indicatorShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       elevation: 0,
-      height: 66,
+      height: 68,
       labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
       labelTextStyle: WidgetStateProperty.resolveWith<TextStyle?>((Set<WidgetState> states) {
         final bool selected = states.contains(WidgetState.selected);

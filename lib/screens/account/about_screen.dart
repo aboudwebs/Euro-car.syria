@@ -153,7 +153,6 @@ class _ContactRow extends StatelessWidget {
     required this.label,
     required this.value,
     this.iconColor,
-    this.ltr = false,
     this.onTap,
   });
 
@@ -161,7 +160,6 @@ class _ContactRow extends StatelessWidget {
   final String label;
   final String value;
   final Color? iconColor;
-  final bool ltr;
   final VoidCallback? onTap;
 
   @override
@@ -183,7 +181,6 @@ class _ContactRow extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     value,
-                    textDirection: ltr ? TextDirection.ltr : null,
                     textAlign: TextAlign.start,
                     style: TextStyle(color: p.text, fontSize: 15, fontWeight: FontWeight.w600),
                   ),

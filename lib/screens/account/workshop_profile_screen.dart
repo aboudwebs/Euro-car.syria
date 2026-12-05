@@ -1,0 +1,302 @@
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart' hide Text;
+
+import '../../core/api_client.dart';
+import '../../core/config.dart';
+import '../../core/images.dart';
+import '../../state/app_state.dart';
+import '../../theme/palette.dart';
+import '../../widgets/pickers.dart';
+
+class WorkshopProfileScreen extends StatefulWidget {
+  const WorkshopProfileScreen({super.key});
+
+  @override
+  State<WorkshopProfileScreen> createState() => _WorkshopProfileScreenState();
+}
+
+class _WorkshopProfileScreenState extends State<WorkshopProfileScreen> {
+  final _name = TextEditingController();
+  final _city = TextEditingController();
+  final _description = TextEditingController();
+  final _whatsapp = TextEditingController();
+  final _area = TextEditingController();
+  final _address = TextEditingController();
+  final _hours = TextEditingController();
+  final Set<String> _specs = <String>{};
+  List<_WorkshopPhoto> _photos = <_WorkshopPhoto>[];
+  bool _loading = true;
+  bool _saving = false;
+  bool _photoBusy = false;
+  String? _error;
+  String? _notice;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _city.dispose();
+    _description.dispose();
+    _whatsapp.dispose();
+    _area.dispose();
+    _address.dispose();
+    _hours.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    setState(() { _loading = true; _error = null; });
+    try {
+      final data = await AppScope.read(context).api.getJson('/api/workshop/profile');
+      final raw = data['profile'];
+      if (raw is! Map) throw const ApiException('بيانات ملف الورشة غير صالحة.');
+      _name.text = raw['name']?.toString() ?? '';
+      _city.text = raw['city']?.toString() ?? '';
+      _description.text = raw['description']?.toString() ?? '';
+      _whatsapp.text = raw['whatsapp_phone']?.toString() ?? '';
+      _area.text = raw['area']?.toString() ?? '';
+      _address.text = raw['address']?.toString() ?? '';
+      _hours.text = raw['working_hours']?.toString() ?? '';
+      _specs
+        ..clear()
+        ..addAll(raw['specs'] is List ? (raw['specs'] as List).whereType<String>() : const <String>[]);
+      _photos = raw['photos'] is List
+          ? (raw['photos'] as List).whereType<Map>().map((e) => _WorkshopPhoto.fromJson(Map<String, dynamic>.from(e))).toList()
+          : <_WorkshopPhoto>[];
+      if (mounted) setState(() { _loading = false; });
+    } on ApiException catch (e) {
+      if (mounted) setState(() { _error = e.message; _loading = false; });
+    } catch (_) {
+      if (mounted) setState(() { _error = 'تعذر تحميل بيانات الورشة.'; _loading = false; });
+    }
+  }
+
+  Future<void> _save() async {
+    if (_saving) return;
+    if (_name.text.trim().isEmpty || _city.text.trim().isEmpty) {
+      showSnack(context, 'اسم الورشة والمحافظة مطلوبان.');
+      return;
+    }
+    setState(() { _saving = true; _error = null; _notice = null; });
+    try {
+      await AppScope.read(context).api.putJson('/api/workshop/profile', <String, dynamic>{
+        'name': _name.text.trim(),
+        'city': _city.text.trim(),
+        'description': _description.text.trim(),
+        'whatsappPhone': _whatsapp.text.trim(),
+        'area': _area.text.trim(),
+        'address': _address.text.trim(),
+        'workingHours': _hours.text.trim(),
+        'specs': _specs.toList(),
+      });
+      if (mounted) setState(() { _saving = false; _notice = 'تم حفظ بيانات الورشة.'; });
+    } on ApiException catch (e) {
+      if (mounted) setState(() { _saving = false; _error = e.message; });
+    } catch (_) {
+      if (mounted) setState(() { _saving = false; _error = 'تعذر حفظ بيانات الورشة.'; });
+    }
+  }
+
+  Future<void> _addPhoto() async {
+    if (_photoBusy || _photos.length >= 8) return;
+    final result = await pickPhoto(context, maxSide: 1800, quality: 88);
+    if (!mounted || result.bytes == null) {
+      if (mounted && result.error != null) showSnack(context, result.error!);
+      return;
+    }
+    final Uint8List bytes = result.bytes!;
+    final String? ext = imageExtension(bytes);
+    if (ext == null) {
+      showSnack(context, 'صيغة الصورة غير مدعومة.');
+      return;
+    }
+    setState(() { _photoBusy = true; });
+    try {
+      final data = await AppScope.read(context).api.postMultipart(
+        '/api/workshop/profile/photos',
+        fields: const <String, String>{},
+        files: <UploadFile>[UploadFile(field: 'image', bytes: bytes, filename: 'workshop.$ext')],
+      );
+      final raw = data['photo'];
+      if (raw is Map && mounted) {
+        setState(() { _photos.add(_WorkshopPhoto.fromJson(Map<String, dynamic>.from(raw))); });
+      }
+      if (mounted) showSnack(context, 'تم رفع صورة الورشة.');
+    } on ApiException catch (e) {
+      if (mounted) showSnack(context, e.message);
+    } catch (_) {
+      if (mounted) showSnack(context, 'تعذر رفع الصورة.');
+    } finally {
+      if (mounted) setState(() { _photoBusy = false; });
+    }
+  }
+
+  Future<void> _setPrimary(_WorkshopPhoto photo) async {
+    try {
+      await AppScope.read(context).api.putJson('/api/workshop/profile/photos', <String, dynamic>{'photoId': photo.id});
+      if (mounted) setState(() {
+        _photos = _photos.map((p) => p.copyWith(isPrimary: p.id == photo.id)).toList();
+      });
+    } on ApiException catch (e) {
+      if (mounted) showSnack(context, e.message);
+    } catch (_) {
+      if (mounted) showSnack(context, 'تعذر تغيير الصورة الرئيسية.');
+    }
+  }
+
+  Future<void> _deletePhoto(_WorkshopPhoto photo) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('حذف الصورة'),
+        content: const Text('هل تريد حذف هذه الصورة من ملف الورشة؟'),
+        actions: <Widget>[
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('حذف')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await AppScope.read(context).api.deleteJson('/api/workshop/profile/photos?photoId=${Uri.encodeQueryComponent(photo.id)}');
+      if (mounted) setState(() => _photos.removeWhere((p) => p.id == photo.id));
+    } on ApiException catch (e) {
+      if (mounted) showSnack(context, e.message);
+    } catch (_) {
+      if (mounted) showSnack(context, 'تعذر حذف الصورة.');
+    }
+  }
+
+  Widget _field(String label, TextEditingController controller, {int lines = 1, String? hint}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: TextField(
+        controller: controller,
+        maxLines: lines,
+        textDirection: TextDirection.rtl,
+        decoration: InputDecoration(
+          labelText: label,
+          hintText: hint,
+          alignLabelWithHint: lines > 1,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final Palette p = Palette.of(context);
+    return Scaffold(
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      appBar: AppBar(title: const Text('ملف الورشة')),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : RefreshIndicator(
+              onRefresh: _load,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+                children: <Widget>[
+                  if (_error != null) _message(_error!, p.errText),
+                  if (_notice != null) _message(_notice!, p.ok),
+                  _field('اسم الورشة *', _name),
+                  _field('المحافظة *', _city, hint: 'مثال: حمص'),
+                  _field('المنطقة', _area),
+                  _field('العنوان بالتفصيل', _address, lines: 2),
+                  _field('رقم واتساب الورشة', _whatsapp),
+                  _field('ساعات العمل', _hours, hint: 'مثال: يومياً من 9 صباحاً حتى 6 مساءً'),
+                  _field('نبذة عن الورشة', _description, lines: 4),
+                  Text('اختصاصات الورشة', style: TextStyle(color: p.text, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: specialtyBrands.map((brand) => FilterChip(
+                      label: Text(brand),
+                      selected: _specs.contains(brand),
+                      onSelected: (selected) => setState(() {
+                        if (selected) { _specs.add(brand); } else { _specs.remove(brand); }
+                      }),
+                    )).toList(),
+                  ),
+                  const SizedBox(height: 20),
+                  Row(
+                    children: <Widget>[
+                      Expanded(child: Text('صور الورشة (${_photos.length}/8)', style: TextStyle(color: p.text, fontWeight: FontWeight.w800))),
+                      TextButton.icon(
+                        onPressed: _photos.length >= 8 || _photoBusy ? null : _addPhoto,
+                        icon: _photoBusy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.add_photo_alternate_outlined),
+                        label: const Text('إضافة صورة'),
+                      ),
+                    ],
+                  ),
+                  Text('اضغط على الصورة لتعيينها رئيسية، ويمكنك حذف الصور غير المناسبة.', style: TextStyle(color: p.muted, fontSize: 12)),
+                  const SizedBox(height: 10),
+                  if (_photos.isEmpty)
+                    Container(
+                      padding: const EdgeInsets.all(22),
+                      decoration: BoxDecoration(color: p.panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: p.line)),
+                      child: Text('لم تضف صوراً للورشة بعد.', textAlign: TextAlign.center, style: TextStyle(color: p.muted)),
+                    )
+                  else
+                    GridView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: _photos.length,
+                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, crossAxisSpacing: 10, mainAxisSpacing: 10),
+                      itemBuilder: (context, index) {
+                        final photo = _photos[index];
+                        return InkWell(
+                          onTap: () => _setPrimary(photo),
+                          borderRadius: BorderRadius.circular(14),
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: <Widget>[
+                              ClipRRect(borderRadius: BorderRadius.circular(14), child: Image.network(photo.url, fit: BoxFit.cover, errorBuilder: (_, __, ___) => ColoredBox(color: p.panel, child: const Icon(Icons.broken_image_outlined)))),
+                              if (photo.isPrimary)
+                                PositionedDirectional(start: 6, top: 6, child: Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), decoration: BoxDecoration(color: p.primary, borderRadius: BorderRadius.circular(20)), child: const Text('رئيسية', style: TextStyle(color: Colors.white, fontSize: 11)))),
+                              PositionedDirectional(end: 4, top: 4, child: IconButton.filledTonal(onPressed: () => _deletePhoto(photo), icon: const Icon(Icons.delete_outline_rounded, size: 18))),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  const SizedBox(height: 22),
+                  SizedBox(
+                    height: 52,
+                    child: FilledButton.icon(
+                      onPressed: _saving ? null : _save,
+                      icon: _saving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.save_outlined),
+                      label: Text(_saving ? 'جارٍ الحفظ...' : 'حفظ بيانات الورشة'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+    );
+  }
+
+  Widget _message(String value, Color color) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Text(value, style: TextStyle(color: color), textAlign: TextAlign.center),
+  );
+}
+
+class _WorkshopPhoto {
+  const _WorkshopPhoto({required this.id, required this.url, required this.isPrimary});
+  factory _WorkshopPhoto.fromJson(Map<String, dynamic> json) => _WorkshopPhoto(
+    id: json['id']?.toString() ?? '',
+    url: json['url']?.toString() ?? '',
+    isPrimary: json['isPrimary'] == true,
+  );
+  final String id;
+  final String url;
+  final bool isPrimary;
+  _WorkshopPhoto copyWith({bool? isPrimary}) => _WorkshopPhoto(id: id, url: url, isPrimary: isPrimary ?? this.isPrimary);
+}

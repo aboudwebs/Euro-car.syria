@@ -141,9 +141,11 @@ class _WorkshopProfileScreenState extends State<WorkshopProfileScreen> {
   Future<void> _setPrimary(_WorkshopPhoto photo) async {
     try {
       await AppScope.read(context).api.putJson('/api/workshop/profile/photos', <String, dynamic>{'photoId': photo.id});
-      if (mounted) setState(() {
-        _photos = _photos.map((p) => p.copyWith(isPrimary: p.id == photo.id)).toList();
-      });
+      if (mounted) {
+        setState(() {
+          _photos = _photos.map((p) => p.copyWith(isPrimary: p.id == photo.id)).toList();
+        });
+      }
     } on ApiException catch (e) {
       if (mounted) showSnack(context, e.message);
     } catch (_) {
@@ -163,7 +165,9 @@ class _WorkshopProfileScreenState extends State<WorkshopProfileScreen> {
         ],
       ),
     );
-    if (confirmed != true) return;
+    if (!mounted || confirmed != true) {
+      return;
+    }
     try {
       await AppScope.read(context).api.deleteJson('/api/workshop/profile/photos?photoId=${Uri.encodeQueryComponent(photo.id)}');
       if (mounted) setState(() => _photos.removeWhere((p) => p.id == photo.id));

@@ -147,8 +147,22 @@ class _AccountScreenState extends State<AccountScreen> {
       );
       final Object? configuredNumber = settings['supportWhatsApp'];
       if (configuredNumber is String &&
-          RegExp(r'^\d{8,15}
-
+          RegExp(r'^[0-9]{8,15}$').hasMatch(configuredNumber.trim())) {
+        number = configuredNumber.trim();
+      }
+    } catch (_) {
+      // Keep support available if the API is offline or waking from sleep.
+    }
+    if (!mounted) {
+      return;
+    }
+    final String url =
+        'https://wa.me/$number?text=${Uri.encodeComponent(supportMessage)}';
+    final bool opened = await openExternalUrl(url);
+    if (!opened && mounted) {
+      showSnack(context, 'تعذر فتح واتساب. تأكد من تثبيته على الجهاز.');
+    }
+  }
   Future<void> _openDeveloper() async {
     final bool opened = await openExternalUrl(developerUrl);
     if (!opened && mounted) {

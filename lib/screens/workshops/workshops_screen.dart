@@ -140,7 +140,7 @@ class _WorkshopsScreenState extends State<WorkshopsScreen> {
                             itemBuilder: (context, index) => _WorkshopCard(
                               workshop: shown[index],
                               onCall: () => _openPhone(shown[index].phone),
-                              onWhatsApp: () => _openWhatsApp(shown[index].phone),
+                              onWhatsApp: () => _openWhatsApp(shown[index].whatsappPhone),
                             ),
                           ),
           ),
@@ -152,21 +152,40 @@ class _WorkshopsScreenState extends State<WorkshopsScreen> {
 }
 
 class _Workshop {
-  const _Workshop({required this.id, required this.name, required this.phone, required this.city, required this.specs});
+  const _Workshop({
+    required this.id, required this.name, required this.phone, required this.whatsappPhone,
+    required this.city, required this.specs, required this.description, required this.area,
+    required this.address, required this.workingHours, required this.photos,
+  });
 
   factory _Workshop.fromJson(Map<String, dynamic> json) => _Workshop(
     id: json['id']?.toString() ?? '',
     name: json['name']?.toString().trim() ?? '',
     phone: json['phone']?.toString().trim() ?? '',
+    whatsappPhone: json['whatsappPhone']?.toString().trim().isNotEmpty == true
+        ? json['whatsappPhone'].toString().trim() : (json['phone']?.toString().trim() ?? ''),
     city: json['city']?.toString().trim() ?? '',
     specs: json['specs'] is List ? (json['specs'] as List).whereType<String>().toList() : const <String>[],
+    description: json['description']?.toString() ?? '',
+    area: json['area']?.toString() ?? '',
+    address: json['address']?.toString() ?? '',
+    workingHours: json['workingHours']?.toString() ?? '',
+    photos: json['photos'] is List
+        ? (json['photos'] as List).whereType<Map>().map((e) => e['url']?.toString() ?? '').where((e) => e.isNotEmpty).toList()
+        : const <String>[],
   );
 
   final String id;
   final String name;
   final String phone;
+  final String whatsappPhone;
   final String city;
   final List<String> specs;
+  final String description;
+  final String area;
+  final String address;
+  final String workingHours;
+  final List<String> photos;
 }
 
 class _WorkshopCard extends StatelessWidget {
@@ -185,6 +204,18 @@ class _WorkshopCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
+          if (workshop.photos.isNotEmpty) ...<Widget>[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(13),
+              child: SizedBox(
+                height: 150,
+                width: double.infinity,
+                child: Image.network(workshop.photos.first, fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => ColoredBox(color: p.primary.withValues(alpha: .08), child: const Icon(Icons.home_repair_service_outlined))),
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
           Row(
             children: <Widget>[
               Container(width: 46, height: 46, decoration: BoxDecoration(color: p.primary.withValues(alpha: .12), borderRadius: BorderRadius.circular(14)), child: Icon(Icons.home_repair_service_rounded, color: p.primary)),
@@ -195,6 +226,22 @@ class _WorkshopCard extends StatelessWidget {
               ])),
             ],
           ),
+          if (workshop.description.isNotEmpty)
+            Padding(padding: const EdgeInsets.only(top: 10), child: Text(workshop.description, maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.muted, fontSize: 12))),
+          if (workshop.address.isNotEmpty || workshop.area.isNotEmpty)
+            Padding(padding: const EdgeInsets.only(top: 7), child: Row(children: <Widget>[
+              Icon(Icons.place_outlined, size: 15, color: p.muted),
+              const SizedBox(width: 4),
+              Expanded(child: Text([workshop.area, workshop.address].where((s) => s.trim().isNotEmpty).join(' - '), style: TextStyle(color: p.muted, fontSize: 12))),
+            ])),
+          if (workshop.workingHours.isNotEmpty)
+            Padding(padding: const EdgeInsets.only(top: 6), child: Row(children: <Widget>[
+              Icon(Icons.schedule_rounded, size: 15, color: p.muted),
+              const SizedBox(width: 4),
+              Expanded(child: Text(workshop.workingHours, style: TextStyle(color: p.muted, fontSize: 12))),
+            ])),
+          if (workshop.photos.length > 1)
+            Padding(padding: const EdgeInsets.only(top: 6), child: Text('+ ${workshop.photos.length - 1} صور إضافية', style: TextStyle(color: p.muted, fontSize: 11))),
           if (workshop.specs.isNotEmpty) Padding(
             padding: const EdgeInsets.only(top: 13),
             child: Wrap(spacing: 6, runSpacing: 6, children: workshop.specs.map((s) => Container(

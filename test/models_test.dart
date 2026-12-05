@@ -379,6 +379,13 @@ void main() {
             'balance_after': 150,
             'created_at': '2026-03-07T00:00:00Z',
           },
+          <String, dynamic>{
+            'id': 'partial-payment-today',
+            'tx_type': 'payment',
+            'amount': 50,
+            'balance_after': 200,
+            'created_at': '2026-03-11T00:00:00Z',
+          },
         ],
       });
 

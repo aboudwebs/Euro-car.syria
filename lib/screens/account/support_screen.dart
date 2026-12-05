@@ -164,7 +164,7 @@ class _SupportScreenState extends State<SupportScreen> {
                     child: Column(
                       children: <Widget>[
                         DropdownButtonFormField<String>(
-                          value: _category,
+                          initialValue: _category,
                           decoration: const InputDecoration(labelText: 'تصنيف المشكلة', border: OutlineInputBorder()),
                           items: _ticketCategories.entries.map((e) => DropdownMenuItem<String>(value: e.key, child: Text(e.value))).toList(),
                           onChanged: (value) { if (value != null) setState(() { _category = value; }); },

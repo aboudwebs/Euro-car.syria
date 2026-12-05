@@ -382,8 +382,18 @@ void main() {
         ],
       });
 
+      expect(d.debtDaysLeft(DateTime.utc(2026, 3, 7)), 30);
       expect(d.debtDaysLeft(now), 26);
       expect(d.debtDaysLeft(DateTime.utc(2026, 4, 6)), 0);
+
+      // A new debt cycle starts a fresh 30-day window after the old one is cleared.
+      final WorkshopDashboard newCycle = WorkshopDashboard.fromJson(<String, dynamic>{
+        'user': <String, dynamic>{
+          'debt_balance': 50,
+          'debt_started_at': '2026-03-11T00:00:00Z',
+        },
+      });
+      expect(newCycle.debtDaysLeft(now), 30);
     });
 
     test('debtDaysLeft is null when there is no active debt cycle start', () {

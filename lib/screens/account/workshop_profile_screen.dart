@@ -8,6 +8,7 @@ import '../../core/images.dart';
 import '../../state/app_state.dart';
 import '../../theme/palette.dart';
 import '../../widgets/pickers.dart';
+import '../../widgets/tx.dart';
 
 class WorkshopProfileScreen extends StatefulWidget {
   const WorkshopProfileScreen({super.key});

@@ -121,13 +121,13 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               ? null
               : SafeArea(
                   top: false,
-                  minimum: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                  minimum: const EdgeInsets.fromLTRB(14, 0, 14, 14),
                   child: Material(
-                    elevation: 16,
+                    elevation: 20,
                     color: p.barBg,
                     shadowColor: Colors.black.withValues(alpha: 0.18),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(26),
+                      borderRadius: BorderRadius.circular(28),
                       side: BorderSide(color: p.barLine),
                     ),
                     clipBehavior: Clip.antiAlias,

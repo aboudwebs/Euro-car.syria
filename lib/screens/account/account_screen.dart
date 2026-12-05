@@ -27,6 +27,7 @@ import 'about_screen.dart';
 import 'account_data_screen.dart';
 import 'addresses_screen.dart';
 import 'vehicles_screen.dart';
+import 'workshop_profile_screen.dart';
 
 class AccountScreen extends StatefulWidget {
   const AccountScreen({super.key});
@@ -427,6 +428,17 @@ class _AccountScreenState extends State<AccountScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
       child: Column(
         children: <Widget>[
+          if (state.user?.isWorkshop == true) ...<Widget>[
+            _NavTile(
+              icon: Icons.home_repair_service_outlined,
+              title: 'ملف الورشة',
+              subtitle: 'بيانات الورشة، الاختصاصات والصور',
+              onTap: () => Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(builder: (_) => const WorkshopProfileScreen()),
+              ),
+            ),
+            Divider(height: 1, color: p.line),
+          ],
           _NavTile(
             icon: Icons.manage_accounts_outlined,
             title: 'بيانات الحساب',

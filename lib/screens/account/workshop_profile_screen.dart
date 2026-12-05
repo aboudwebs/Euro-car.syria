@@ -211,7 +211,20 @@ class _WorkshopProfileScreenState extends State<WorkshopProfileScreen> {
                   if (_error != null) _message(_error!, p.errText),
                   if (_notice != null) _message(_notice!, p.ok),
                   _field('اسم الورشة *', _name),
-                  _field('المحافظة *', _city, hint: 'مثال: حمص'),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: DropdownButtonFormField<String>(
+                      initialValue: governorates.contains(_city.text) ? _city.text : null,
+                      decoration: InputDecoration(
+                        labelText: 'المحافظة *',
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                      ),
+                      items: governorates.map((city) => DropdownMenuItem<String>(value: city, child: Text(city))).toList(),
+                      onChanged: (value) {
+                        if (value != null) setState(() { _city.text = value; });
+                      },
+                    ),
+                  ),
                   _field('المنطقة', _area),
                   _field('العنوان بالتفصيل', _address, lines: 2),
                   _field('رقم واتساب الورشة', _whatsapp),

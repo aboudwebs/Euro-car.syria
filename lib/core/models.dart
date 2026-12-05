@@ -19,6 +19,7 @@ class AppUser {
     this.tier,
     this.seasonSpend = 0,
     this.seasonStartedAt,
+    this.debtStartedAt,
     this.debtLimit,
     this.debtBalance,
     this.cashbackBalance,
@@ -64,6 +65,9 @@ class AppUser {
   final String? tier;
   final double seasonSpend;
   final DateTime? seasonStartedAt;
+
+  /// Server-authoritative start of the current unpaid debt cycle.
+  final DateTime? debtStartedAt;
   final double? debtLimit;
   final double? debtBalance;
   final double? cashbackBalance;
@@ -525,6 +529,7 @@ class WorkshopDashboard {
       tier: asOptionalString(user['tier']),
       seasonSpend: asDouble(user['loyalty_season_spend']) ?? 0.0,
       seasonStartedAt: asDate(user['loyalty_season_started_at']),
+      debtStartedAt: asDate(user['debt_started_at']),
       debtLimit: asDouble(user['debt_limit']),
       debtBalance: asDouble(user['debt_balance']) ?? 0.0,
       cashbackBalance: asDouble(user['cashback_balance']) ?? 0.0,
@@ -594,21 +599,15 @@ class WorkshopDashboard {
     return (remaining.inSeconds + 86399) ~/ 86400;
   }
 
-  /// Days left of the 30-day repayment window, counted from the latest debit entry that left a balance.
-  /// Null when there is no such entry.
+  /// Days left in the current unpaid debt cycle, using the same server timestamp as the admin dashboard.
+  /// Additional debits and partial payments do not restart this 30-day window.
   int? debtDaysLeft(DateTime now) {
-    for (final LedgerEntry entry in ledger) {
-      if (entry.type == 'debit' && entry.balanceAfter > 0) {
-        final DateTime? when = entry.createdAt;
-        if (when == null) {
-          return null;
-        }
-        final int elapsed = now.difference(when).inDays;
-        final int left = debtWindowDays - elapsed;
-        return left < 0 ? 0 : left;
-      }
-    }
-    return null;
+    if (debtBalance <= 0) return null;
+    final DateTime? started = debtStartedAt;
+    if (started == null) return null;
+    final int elapsed = now.difference(started).inDays;
+    final int left = debtWindowDays - elapsed;
+    return left < 0 ? 0 : left;
   }
 }
 

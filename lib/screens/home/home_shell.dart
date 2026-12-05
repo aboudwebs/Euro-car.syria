@@ -121,7 +121,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               ? null
               : SafeArea(
                   top: false,
-                  minimum: const EdgeInsetsDirectional.fromSTEB(12, 0, 12, 8),
+                  minimum: const EdgeInsets.fromLTRB(12, 0, 12, 8),
                   child: Material(
                     elevation: 16,
                     color: p.barBg,

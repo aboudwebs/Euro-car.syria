@@ -1,0 +1,30 @@
+name: Workshop profile checks
+
+on:
+  push:
+    branches: ["feature/workshop-profile-and-account"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: workshop-profile-checks
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          channel: stable
+          flutter-version: 3.47.9
+          cache: true
+      - name: Get dependencies
+        run: flutter pub get
+      - name: Analyze
+        run: flutter analyze --no-pub
+      - name: Tests
+        run: flutter test --no-pub

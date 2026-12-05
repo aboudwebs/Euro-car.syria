@@ -15,6 +15,7 @@ import '../../widgets/part_plate.dart';
 import '../../widgets/pickers.dart';
 import '../../widgets/pressable.dart';
 import '../../widgets/tx.dart';
+import 'support_screen.dart';
 
 /// Opens the About page.
 void openAbout(BuildContext context) {
@@ -90,10 +91,11 @@ class AboutScreen extends StatelessWidget {
                     _ContactRow(
                       icon: Icons.chat_outlined,
                       iconColor: p.ok,
-                      label: 'الدعم عبر واتساب',
-                      value: '+$supportWhatsApp',
-                      ltr: true,
-                      onTap: () => _open(context, supportUrl(), 'تعذر فتح واتساب. تأكد من تثبيته على الجهاز.'),
+                      label: 'مركز الدعم الفني',
+                      value: 'الأسئلة الشائعة وإرسال طلب مساعدة',
+                      onTap: () => Navigator.of(context).push<void>(
+                        MaterialPageRoute<void>(builder: (_) => const SupportScreen()),
+                      ),
                     ),
                     Divider(height: 1, color: p.line),
                     _ContactRow(
@@ -114,9 +116,11 @@ class AboutScreen extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               PrimaryButton(
-                label: 'تواصل معنا عبر واتساب',
+                label: 'فتح مركز الدعم الفني',
                 icon: Icons.support_agent_rounded,
-                onPressed: () => _open(context, supportUrl(), 'تعذر فتح واتساب. تأكد من تثبيته على الجهاز.'),
+                onPressed: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute<void>(builder: (_) => const SupportScreen()),
+                ),
               ),
               const SizedBox(height: 26),
               Row(

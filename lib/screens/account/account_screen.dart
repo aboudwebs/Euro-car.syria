@@ -457,15 +457,6 @@ class _AccountScreenState extends State<AccountScreen> {
           ),
           Divider(height: 1, color: p.line),
           _NavTile(
-            icon: Icons.support_agent_outlined,
-            title: 'مركز الدعم الفني',
-            subtitle: 'الأسئلة الشائعة وطلبات المساعدة',
-            onTap: () => Navigator.of(context).push<void>(
-              MaterialPageRoute<void>(builder: (_) => const SupportScreen()),
-            ),
-          ),
-          Divider(height: 1, color: p.line),
-          _NavTile(
             icon: Icons.info_outline_rounded,
             title: 'عن EURO',
             subtitle: 'من نحن، العنوان، التواصل',

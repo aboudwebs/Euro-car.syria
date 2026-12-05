@@ -119,51 +119,62 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           ),
           bottomNavigationBar: keyboardOpen
               ? null
-              : DecoratedBox(
-                  decoration: BoxDecoration(border: Border(top: BorderSide(color: p.barLine))),
-                  child: NavigationBar(
-                    selectedIndex: state.isGuest ? 0 : tab,
-                    onDestinationSelected: (int index) {
-                      if (state.isGuest ? index == 1 : index == 5) {
-                        _openWorkshops();
-                      } else {
-                        _selectTab(state, index);
-                      }
-                    },
-                    destinations: <Widget>[
-                      NavigationDestination(
-                        icon: const Icon(Icons.storefront_outlined),
-                        selectedIcon: const Icon(Icons.storefront_rounded),
-                        label: tr('الكتالوج'),
-                      ),
-                      if (!state.isGuest) ...<Widget>[
+              : SafeArea(
+                  top: false,
+                  minimum: const EdgeInsetsDirectional.fromSTEB(12, 0, 12, 8),
+                  child: Material(
+                    elevation: 16,
+                    color: p.barBg,
+                    shadowColor: Colors.black.withValues(alpha: 0.18),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(26),
+                      side: BorderSide(color: p.barLine),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: NavigationBar(
+                      selectedIndex: state.isGuest ? 0 : tab,
+                      onDestinationSelected: (int index) {
+                        if (state.isGuest ? index == 1 : index == 5) {
+                          _openWorkshops();
+                        } else {
+                          _selectTab(state, index);
+                        }
+                      },
+                      destinations: <Widget>[
                         NavigationDestination(
-                          icon: _CartIcon(count: cartCount, selected: false),
-                          selectedIcon: _CartIcon(count: cartCount, selected: true),
-                          label: tr('السلة'),
+                          icon: const Icon(Icons.storefront_outlined),
+                          selectedIcon: const Icon(Icons.storefront_rounded),
+                          label: tr('الكتالوج'),
                         ),
+                        if (!state.isGuest) ...<Widget>[
+                          NavigationDestination(
+                            icon: _CartIcon(count: cartCount, selected: false),
+                            selectedIcon: _CartIcon(count: cartCount, selected: true),
+                            label: tr('السلة'),
+                          ),
+                          NavigationDestination(
+                            icon: const Icon(Icons.receipt_long_outlined),
+                            selectedIcon: const Icon(Icons.receipt_long_rounded),
+                            label: tr('طلباتي'),
+                          ),
+                          NavigationDestination(
+                            icon: const Icon(Icons.insights_outlined),
+                            selectedIcon: const Icon(Icons.insights_rounded),
+                            label: tr('لوحتي'),
+                          ),
+                          NavigationDestination(
+                            icon: const Icon(Icons.person_outline_rounded),
+                            selectedIcon: const Icon(Icons.person_rounded),
+                            label: tr('حسابي'),
+                          ),
+                        ],
                         NavigationDestination(
-                          icon: const Icon(Icons.receipt_long_outlined),
-                          selectedIcon: const Icon(Icons.receipt_long_rounded),
-                          label: tr('طلباتي'),
-                        ),
-                        NavigationDestination(
-                          icon: const Icon(Icons.insights_outlined),
-                          selectedIcon: const Icon(Icons.insights_rounded),
-                          label: tr('لوحتي'),
-                        ),
-                        NavigationDestination(
-                          icon: const Icon(Icons.person_outline_rounded),
-                          selectedIcon: const Icon(Icons.person_rounded),
-                          label: tr('حسابي'),
+                          icon: const Icon(Icons.home_repair_service_outlined),
+                          selectedIcon: const Icon(Icons.home_repair_service_rounded),
+                          label: tr('الورشات'),
                         ),
                       ],
-                      NavigationDestination(
-                        icon: const Icon(Icons.home_repair_service_outlined),
-                        selectedIcon: const Icon(Icons.home_repair_service_rounded),
-                        label: tr('الورشات'),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
         ),

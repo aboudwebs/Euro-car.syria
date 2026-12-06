@@ -242,20 +242,20 @@ class _UnifiedAuthScreenState extends State<UnifiedAuthScreen> {
 
   Future<void> _authenticate(String provider) async {
     if (_busy) return;
-    if (_mode == _Mode.register && (_role == 'workshop' || _role == 'marketer') &&
+    if ((_mode == _Mode.register || _mode == _Mode.registerOtp) && (_role == 'workshop' || _role == 'marketer') &&
         _phone.text.replaceAll(RegExp(r'[^0-9]'), '').length < 8) {
       setState(() => _error = _role == 'workshop' ? 'رقم هاتف الورشة إلزامي، أدخل رقماً صحيحاً للتواصل معك.' : 'رقم الهاتف إلزامي لإنشاء هذا الحساب.');
       return;
     }
-    if (_mode == _Mode.register && _name.text.trim().length < 2) {
+    if ((_mode == _Mode.register || _mode == _Mode.registerOtp) && _name.text.trim().length < 2) {
       setState(() => _error = 'أدخل اسمك الكامل.');
       return;
     }
-    if (_mode == _Mode.register && _role != 'customer' && _password.text.length < minNewPasswordLength) {
+    if ((_mode == _Mode.register || _mode == _Mode.registerOtp) && _role != 'customer' && _password.text.length < minNewPasswordLength) {
       setState(() => _error = 'كلمة المرور الجديدة يجب أن تكون 8 أحرف على الأقل.');
       return;
     }
-    if (_mode == _Mode.register && _role != 'customer' &&
+    if ((_mode == _Mode.register || _mode == _Mode.registerOtp) && _role != 'customer' &&
         (_customerOtpToken == null || _otp.text.trim().length != 6)) {
       setState(() => _error = 'أرسل رمز التحقق وأدخله قبل إكمال التسجيل.');
       return;
@@ -281,7 +281,7 @@ class _UnifiedAuthScreenState extends State<UnifiedAuthScreen> {
       final AppState state = AppScope.read(context);
       final AuthResult result;
 
-      if (_mode == _Mode.register || _registrationFromLogin) {
+      if (_mode == _Mode.register || _mode == _Mode.registerOtp || _registrationFromLogin) {
         final referral = _signedReferral ?? parseReferral(_referral.text);
         result = await state.registerFirebase(
           idToken: idToken,
@@ -555,6 +555,7 @@ class _UnifiedAuthScreenState extends State<UnifiedAuthScreen> {
           busy: _busy, onPressed: _registerPhoneAccount),
       TextButton.icon(onPressed: _busy ? null : _sendRegistrationOtp,
           icon: const Icon(Icons.refresh_rounded), label: const Text('إعادة إرسال الرمز')),
+      _socialProviders(),
       TextButton(onPressed: _busy ? null : () => _modeTo(_Mode.register),
           child: const Text('تعديل بيانات الحساب')),
     ],

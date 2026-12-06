@@ -183,7 +183,7 @@ class DashboardScreen extends StatelessWidget {
     } else if (daysLeft == null) {
       debtNote = 'موعد التسديد غير متاح حالياً';
     } else {
-      debtNote = 'الوقت المتبقي من آخر قيد دين: $daysLeft يومًا';
+      debtNote = 'المتبقي لمهلة سداد الدين: $daysLeft يومًا';
     }
 
     String limitNote;

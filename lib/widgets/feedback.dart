@@ -190,27 +190,106 @@ class EmptyState extends StatelessWidget {
   }
 }
 
-/// A centred spinner with a short explanation (the web app's blue ring spinner and caption).
-class LoadingBlock extends StatelessWidget {
+/// Native Flutter skeleton used while remote content is loading.
+/// It follows the app palette and replaces the old centered spinner.
+class LoadingBlock extends StatefulWidget {
   const LoadingBlock({super.key, required this.message});
 
   final String message;
 
   @override
+  State<LoadingBlock> createState() => _LoadingBlockState();
+}
+
+class _LoadingBlockState extends State<LoadingBlock> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1600),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Widget _placeholder(Palette p, {double? width, required double height, double radius = 9}) {
+    return Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: p.glass2,
+        borderRadius: BorderRadius.circular(radius),
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     final Palette p = Palette.of(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 48),
+      padding: const EdgeInsets.fromLTRB(0, 12, 0, 28),
       child: Column(
-        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          const SizedBox(
-            width: 32,
-            height: 32,
-            child: CircularProgressIndicator(strokeWidth: 2.5),
+          for (int index = 0; index < 3; index++) ...<Widget>[
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: p.surfaceBottom,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: p.line.withValues(alpha: 0.8)),
+              ),
+              child: Row(
+                children: <Widget>[
+                  _placeholder(p, width: 48, height: 48, radius: 24),
+                  const SizedBox(width: 13),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        _placeholder(p, width: index == 1 ? 132 : 164, height: 12),
+                        const SizedBox(height: 9),
+                        _placeholder(p, width: double.infinity, height: 9, radius: 7),
+                        const SizedBox(height: 7),
+                        _placeholder(p, width: index == 2 ? 110 : 142, height: 9, radius: 7),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (index != 2) const SizedBox(height: 11),
+          ],
+          const SizedBox(height: 15),
+          Center(
+            child: Text(
+              widget.message,
+              style: TextStyle(color: p.muted, fontSize: 12.5),
+            ),
           ),
-          const SizedBox(height: 14),
-          Text(message, style: TextStyle(color: p.muted, fontSize: 13)),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: SizedBox(
+              height: 3,
+              child: AnimatedBuilder(
+                animation: _controller,
+                builder: (BuildContext context, Widget? child) {
+                  return FractionallySizedBox(
+                    alignment: Alignment(-1 + (_controller.value * 2), 0),
+                    widthFactor: 0.28,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: p.accent.withValues(alpha: 0.72),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
         ],
       ),
     );

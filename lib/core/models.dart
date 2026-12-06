@@ -516,6 +516,7 @@ class WorkshopDashboard {
     this.tier,
     this.seasonSpend = 0,
     this.seasonStartedAt,
+    this.debtStartedAt,
     this.debtLimit,
     this.orders = const <Order>[],
     this.ledger = const <LedgerEntry>[],
@@ -543,6 +544,9 @@ class WorkshopDashboard {
   final String? tier;
   final double seasonSpend;
   final DateTime? seasonStartedAt;
+
+  /// Server-authoritative start of the current unpaid debt cycle.
+  final DateTime? debtStartedAt;
   final double? debtLimit;
   final double debtBalance;
   final double cashbackBalance;

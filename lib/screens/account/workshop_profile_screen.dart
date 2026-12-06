@@ -169,8 +169,16 @@ class _WorkshopProfileScreenState extends State<WorkshopProfileScreen> {
       return;
     }
     try {
-      await AppScope.read(context).api.deleteJson('/api/workshop/profile/photos?photoId=${Uri.encodeQueryComponent(photo.id)}');
-      if (mounted) setState(() => _photos.removeWhere((p) => p.id == photo.id));
+      final data = await AppScope.read(context).api.deleteJson('/api/workshop/profile/photos?photoId=${Uri.encodeQueryComponent(photo.id)}');
+      final primaryPhotoId = data['primaryPhotoId']?.toString();
+      if (mounted) {
+        setState(() {
+          _photos = _photos
+              .where((p) => p.id != photo.id)
+              .map((p) => p.copyWith(isPrimary: p.id == primaryPhotoId))
+              .toList();
+        });
+      }
     } on ApiException catch (e) {
       if (mounted) showSnack(context, e.message);
     } catch (_) {

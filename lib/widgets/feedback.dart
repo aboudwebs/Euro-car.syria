@@ -232,35 +232,48 @@ class _LoadingBlockState extends State<LoadingBlock> with SingleTickerProviderSt
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          for (int index = 0; index < 3; index++) ...<Widget>[
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: p.surfaceBottom,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: p.line.withValues(alpha: 0.8)),
-              ),
-              child: Row(
-                children: <Widget>[
-                  _placeholder(p, width: 48, height: 48, radius: 24),
-                  const SizedBox(width: 13),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+          ShaderMask(
+            blendMode: BlendMode.srcATop,
+            shaderCallback: (Rect bounds) => LinearGradient(
+              begin: Alignment(-1 + (_controller.value * 2), 0),
+              end: Alignment(1 + (_controller.value * 2), 0),
+              colors: <Color>[p.glass2, p.glass1, p.glass2],
+              stops: const <double>[0.1, 0.5, 0.9],
+            ).createShader(bounds),
+            child: Column(
+              children: <Widget>[
+                for (int index = 0; index < 3; index++) ...<Widget>[
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: p.surfaceBottom,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: p.line.withValues(alpha: 0.8)),
+                    ),
+                    child: Row(
                       children: <Widget>[
-                        _placeholder(p, width: index == 1 ? 132 : 164, height: 12),
-                        const SizedBox(height: 9),
-                        _placeholder(p, width: double.infinity, height: 9, radius: 7),
-                        const SizedBox(height: 7),
-                        _placeholder(p, width: index == 2 ? 110 : 142, height: 9, radius: 7),
+                        _placeholder(p, width: 48, height: 48, radius: 24),
+                        const SizedBox(width: 13),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              _placeholder(p, width: index == 1 ? 132 : 164, height: 12),
+                              const SizedBox(height: 9),
+                              _placeholder(p, width: double.infinity, height: 9, radius: 7),
+                              const SizedBox(height: 7),
+                              _placeholder(p, width: index == 2 ? 110 : 142, height: 9, radius: 7),
+                            ],
+                          ),
+                        ),
                       ],
                     ),
                   ),
+                  if (index != 2) const SizedBox(height: 11),
                 ],
-              ),
+              ],
             ),
-            if (index != 2) const SizedBox(height: 11),
-          ],
+          ),
           const SizedBox(height: 15),
           Center(
             child: Text(

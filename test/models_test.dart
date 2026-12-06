@@ -356,48 +356,64 @@ void main() {
       expect(legacyTop.currentTier.name, 'النخبة Elite');
     });
 
-    test('debtDaysLeft counts down from the latest debit that left a balance', () {
+    test('debtDaysLeft follows the server debt cycle and ignores later debits', () {
       final DateTime now = DateTime.utc(2026, 3, 11);
-      final WorkshopDashboard d = dashboard(<Map<String, dynamic>>[], <Map<String, dynamic>>[
-        <String, dynamic>{'id': 'l1', 'tx_type': 'payment', 'amount': 50, 'balance_after': 250},
-        <String, dynamic>{
-          'id': 'l2',
-          'tx_type': 'debit',
-          'amount': 300,
-          'balance_after': 300,
-          'created_at': '2026-03-01T00:00:00Z',
+      final WorkshopDashboard d = WorkshopDashboard.fromJson(<String, dynamic>{
+        'user': <String, dynamic>{
+          'name': 'ورشة',
+          'debt_balance': 250,
+          'debt_started_at': '2026-03-07T00:00:00Z',
         },
-        <String, dynamic>{
-          'id': 'l3',
-          'tx_type': 'debit',
-          'amount': 100,
-          'balance_after': 100,
-          'created_at': '2026-01-01T00:00:00Z',
+        'ledger': <Map<String, dynamic>>[
+          <String, dynamic>{
+            'id': 'today',
+            'tx_type': 'debit',
+            'amount': 100,
+            'balance_after': 250,
+            'created_at': '2026-03-11T00:00:00Z',
+          },
+          <String, dynamic>{
+            'id': 'four-days-ago',
+            'tx_type': 'debit',
+            'amount': 150,
+            'balance_after': 150,
+            'created_at': '2026-03-07T00:00:00Z',
+          },
+          <String, dynamic>{
+            'id': 'partial-payment-today',
+            'tx_type': 'payment',
+            'amount': 50,
+            'balance_after': 200,
+            'created_at': '2026-03-11T00:00:00Z',
+          },
+        ],
+      });
+
+      expect(d.debtDaysLeft(DateTime.utc(2026, 3, 7)), 30);
+      expect(d.debtDaysLeft(now), 26);
+      expect(d.debtDaysLeft(DateTime.utc(2026, 4, 6)), 0);
+
+      // A new debt cycle starts a fresh 30-day window after the old one is cleared.
+      final WorkshopDashboard newCycle = WorkshopDashboard.fromJson(<String, dynamic>{
+        'user': <String, dynamic>{
+          'debt_balance': 50,
+          'debt_started_at': '2026-03-11T00:00:00Z',
         },
-      ]);
-      expect(d.debtDaysLeft(now), 20);
-      expect(d.debtDaysLeft(DateTime.utc(2026, 5, 1)), 0);
+      });
+      expect(newCycle.debtDaysLeft(now), 30);
     });
 
-    test('debtDaysLeft is null without a usable debit entry', () {
+    test('debtDaysLeft is null when there is no active debt cycle start', () {
       final DateTime now = DateTime.utc(2026, 3, 11);
-      expect(dashboard(<Map<String, dynamic>>[]).debtDaysLeft(now), isNull);
+      final WorkshopDashboard noDebt = WorkshopDashboard.fromJson(<String, dynamic>{
+        'user': <String, dynamic>{'debt_balance': 0},
+      });
+      expect(noDebt.debtDaysLeft(now), isNull);
 
-      final WorkshopDashboard settled = dashboard(<Map<String, dynamic>>[], <Map<String, dynamic>>[
-        <String, dynamic>{
-          'id': 'l1',
-          'tx_type': 'debit',
-          'amount': 100,
-          'balance_after': 0,
-          'created_at': '2026-03-01T00:00:00Z',
-        },
-      ]);
-      expect(settled.debtDaysLeft(now), isNull);
-
-      final WorkshopDashboard undated = dashboard(<Map<String, dynamic>>[], <Map<String, dynamic>>[
-        <String, dynamic>{'id': 'l1', 'tx_type': 'debit', 'amount': 100, 'balance_after': 100},
-      ]);
-      expect(undated.debtDaysLeft(now), isNull);
+      final WorkshopDashboard missingStart = WorkshopDashboard.fromJson(<String, dynamic>{
+        'user': <String, dynamic>{'debt_balance': 250},
+      });
+      expect(missingStart.debtDaysLeft(now), isNull);
     });
 
     test('an empty payload does not crash', () {

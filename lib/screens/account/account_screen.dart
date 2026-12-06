@@ -350,9 +350,9 @@ class _AccountScreenState extends State<AccountScreen> {
               Center(
                 child: TextButton.icon(
                   onPressed: _openDeveloper,
-                  icon: Icon(Icons.open_in_new_rounded, size: 15, color: p.muted),
+                  icon: Icon(Icons.link_rounded, size: 15, color: p.muted),
                   label: Text(
-                    'تطوير $developerName',
+                    'المطور',
                     style: TextStyle(color: p.muted, fontSize: 12.5),
                   ),
                 ),

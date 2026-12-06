@@ -106,19 +106,19 @@ class _WorkshopProfileScreenState extends State<WorkshopProfileScreen> {
 
   Future<void> _addPhoto() async {
     if (_photoBusy || _photos.length >= 8) return;
-    final result = await pickPhoto(context, maxSide: 1800, quality: 88);
-    if (!mounted || result.bytes == null) {
-      if (mounted && result.error != null) showSnack(context, result.error!);
-      return;
-    }
-    final Uint8List bytes = result.bytes!;
-    final String? ext = imageExtension(bytes);
-    if (ext == null) {
-      showSnack(context, 'صيغة الصورة غير مدعومة.');
-      return;
-    }
     setState(() { _photoBusy = true; });
     try {
+      final result = await pickPhoto(context, maxSide: 1800, quality: 88);
+      if (!mounted || result.bytes == null) {
+        if (mounted && result.error != null) showSnack(context, result.error!);
+        return;
+      }
+      final Uint8List bytes = result.bytes!;
+      final String? ext = imageExtension(bytes);
+      if (ext == null) {
+        showSnack(context, 'صيغة الصورة غير مدعومة.');
+        return;
+      }
       final data = await AppScope.read(context).api.postMultipart(
         '/api/workshop/profile/photos',
         fields: const <String, String>{},
@@ -139,6 +139,8 @@ class _WorkshopProfileScreenState extends State<WorkshopProfileScreen> {
   }
 
   Future<void> _setPrimary(_WorkshopPhoto photo) async {
+    if (_photoBusy || photo.isPrimary) return;
+    setState(() { _photoBusy = true; });
     try {
       await AppScope.read(context).api.putJson('/api/workshop/profile/photos', <String, dynamic>{'photoId': photo.id});
       if (mounted) {
@@ -150,10 +152,13 @@ class _WorkshopProfileScreenState extends State<WorkshopProfileScreen> {
       if (mounted) showSnack(context, e.message);
     } catch (_) {
       if (mounted) showSnack(context, 'تعذر تغيير الصورة الرئيسية.');
+    } finally {
+      if (mounted) setState(() { _photoBusy = false; });
     }
   }
 
   Future<void> _deletePhoto(_WorkshopPhoto photo) async {
+    if (_photoBusy) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -165,9 +170,8 @@ class _WorkshopProfileScreenState extends State<WorkshopProfileScreen> {
         ],
       ),
     );
-    if (!mounted || confirmed != true) {
-      return;
-    }
+    if (!mounted || confirmed != true || _photoBusy) return;
+    setState(() { _photoBusy = true; });
     try {
       final data = await AppScope.read(context).api.deleteJson('/api/workshop/profile/photos?photoId=${Uri.encodeQueryComponent(photo.id)}');
       final primaryPhotoId = data['primaryPhotoId']?.toString();
@@ -178,11 +182,16 @@ class _WorkshopProfileScreenState extends State<WorkshopProfileScreen> {
               .map((p) => p.copyWith(isPrimary: p.id == primaryPhotoId))
               .toList();
         });
+        if (data['storageCleanupPending'] == true) {
+          showSnack(context, 'حُذفت الصورة، لكن تنظيف ملف التخزين مؤجل.');
+        }
       }
     } on ApiException catch (e) {
       if (mounted) showSnack(context, e.message);
     } catch (_) {
       if (mounted) showSnack(context, 'تعذر حذف الصورة.');
+    } finally {
+      if (mounted) setState(() { _photoBusy = false; });
     }
   }
 
@@ -279,7 +288,7 @@ class _WorkshopProfileScreenState extends State<WorkshopProfileScreen> {
                       itemBuilder: (context, index) {
                         final photo = _photos[index];
                         return InkWell(
-                          onTap: () => _setPrimary(photo),
+                          onTap: _photoBusy ? null : () => _setPrimary(photo),
                           borderRadius: BorderRadius.circular(14),
                           child: Stack(
                             fit: StackFit.expand,
@@ -287,7 +296,7 @@ class _WorkshopProfileScreenState extends State<WorkshopProfileScreen> {
                               ClipRRect(borderRadius: BorderRadius.circular(14), child: Image.network(photo.url, fit: BoxFit.cover, errorBuilder: (_, __, ___) => ColoredBox(color: p.panel, child: const Icon(Icons.broken_image_outlined)))),
                               if (photo.isPrimary)
                                 PositionedDirectional(start: 6, top: 6, child: Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), decoration: BoxDecoration(color: p.primary, borderRadius: BorderRadius.circular(20)), child: const Text('رئيسية', style: TextStyle(color: Colors.white, fontSize: 11)))),
-                              PositionedDirectional(end: 4, top: 4, child: IconButton.filledTonal(onPressed: () => _deletePhoto(photo), icon: const Icon(Icons.delete_outline_rounded, size: 18))),
+                              PositionedDirectional(end: 4, top: 4, child: IconButton.filledTonal(onPressed: _photoBusy ? null : () => _deletePhoto(photo), icon: const Icon(Icons.delete_outline_rounded, size: 18))),
                             ],
                           ),
                         );

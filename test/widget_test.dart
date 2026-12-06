@@ -51,6 +51,13 @@ Future<void> chooseAccountType(WidgetTester tester, {String role = 'workshop'}) 
   await settle(tester);
 }
 
+Future<void> openLoginFromRegistration(WidgetTester tester, {String role = 'workshop'}) async {
+  await chooseAccountType(tester, role: role);
+  final Finder loginLink = find.text('لديك حساب؟ تسجيل الدخول');
+  await tester.ensureVisible(loginLink);
+  await tester.tap(loginLink);
+  await settle(tester);
+}
 void main() {
   setUpAll(loadAppFont);
 
@@ -108,9 +115,9 @@ void main() {
       await tester.pumpWidget(EuroApp(store: MemoryStore(<String, String>{'euro_intro_seen_v1': '1'}), httpClient: FakeServer().client));
       await settle(tester);
 
-      await chooseAccountType(tester, role: 'customer');
+      await openLoginFromRegistration(tester, role: 'customer');
 
-      expect(find.textContaining('أو باستخدام Google'), findsOneWidget);
+      expect(find.textContaining('باستخدام Google'), findsOneWidget);
       expect(find.text('رقم الهاتف'), findsOneWidget);
       expect(find.text('كلمة المرور'), findsOneWidget);
       expect(find.text('رمز التحقق SMS'), findsNothing);
@@ -124,11 +131,6 @@ void main() {
       await settle(tester);
 
       await chooseAccountType(tester, role: 'customer');
-      final Finder createAccountLink = find.text('ليس لديك حساب؟ إنشاء حساب جديد');
-      await tester.ensureVisible(createAccountLink);
-      await tester.pump();
-      await tester.tap(createAccountLink);
-      await settle(tester);
 
       expect(find.text('الاسم الكامل'), findsOneWidget);
       expect(find.textContaining('رقم الهاتف اختياري'), findsOneWidget);
@@ -145,8 +147,6 @@ void main() {
       await settle(tester);
 
       await chooseAccountType(tester);
-      await tester.tap(find.text('ليس لديك حساب؟ إنشاء حساب جديد'));
-      await settle(tester);
 
       expect(find.text('نوع الحساب: شركة / ورشة'), findsOneWidget);
       expect(find.text('حساب ورشة / شركة'), findsNothing);
@@ -165,7 +165,7 @@ void main() {
       await tester.pumpWidget(EuroApp(store: MemoryStore(<String, String>{'euro_intro_seen_v1': '1'}), httpClient: server.client));
       await settle(tester);
 
-      await chooseAccountType(tester);
+      await openLoginFromRegistration(tester);
 
       await tester.ensureVisible(find.text('تسجيل الدخول').last);
       await tester.tap(find.text('تسجيل الدخول').last);
@@ -182,7 +182,7 @@ void main() {
       await tester.pumpWidget(EuroApp(store: MemoryStore(<String, String>{'euro_intro_seen_v1': '1'}), httpClient: server.client));
       await settle(tester);
 
-      await chooseAccountType(tester);
+      await openLoginFromRegistration(tester);
       await tester.enterText(find.byType(TextField).at(0), '0982026134');
       await tester.enterText(find.byType(TextField).at(1), 'wrong-password');
       await tester.ensureVisible(find.text('تسجيل الدخول').last);
@@ -201,7 +201,7 @@ void main() {
       await tester.pumpWidget(EuroApp(store: MemoryStore(<String, String>{'euro_intro_seen_v1': '1'}), httpClient: server.client));
       await settle(tester);
 
-      await chooseAccountType(tester);
+      await openLoginFromRegistration(tester);
       await tester.ensureVisible(find.text('نسيت كلمة المرور؟'));
       await tester.tap(find.text('نسيت كلمة المرور؟'));
       await settle(tester);
@@ -222,7 +222,10 @@ void main() {
       await settle(tester);
 
       await chooseAccountType(tester);
-      await tester.ensureVisible(find.text('ليس لديك حساب؟ إنشاء حساب جديد'));
+      final Finder loginLink = find.text('لديك حساب؟ تسجيل الدخول');
+      await tester.ensureVisible(loginLink);
+      await tester.tap(loginLink);
+      await settle(tester);
       await tester.tap(find.text('ليس لديك حساب؟ إنشاء حساب جديد'));
       await settle(tester);
 

@@ -218,8 +218,8 @@ jobs:
           curl -fsSL "https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar" -o /tmp/bundletool.jar
           java -jar /tmp/bundletool.jar validate --bundle="$AAB"
           manifest="$(java -jar /tmp/bundletool.jar dump manifest --bundle="$AAB" --module=base)"
-          printf '%s\n' "$manifest" > "$AAB.manifest.xml"
-          printf '%s\n' "$manifest" | grep -Eq 'targetSdkVersion="36"' || {
+          printf '%s\\n' "$manifest" > "$AAB.manifest.xml"
+          printf '%s\\n' "$manifest" | grep -Eq 'targetSdkVersion="36"' || {
             echo "AAB manifest does not target Android API 36" >&2
             exit 1
           }
@@ -259,7 +259,6 @@ jobs:
             build/app/outputs/bundle/release/app-release.aab.verification.txt
           if-no-files-found: error
           retention-days: 14
-
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -323,4 +322,4 @@ jobs:
             release-files/app-release.apk.sha256
             release-files/app-release.apk.verification.txt
 
-# One-time Play AAB build requested for the QAMVIR developer-credit release.
+# One-time Play AAB build requested for the current main release.

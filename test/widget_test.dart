@@ -393,8 +393,8 @@ void main() {
       expect(find.text('صيانة وإصلاح السيارات الألمانية'), findsNWidgets(2));
       expect(find.textContaining('حمص - الإنشاءات - شارع الحضارة'), findsOneWidget);
       expect(find.text('يومياً من 9 صباحاً حتى 6 مساءً'), findsNWidgets(2));
-      expect(find.text('اتصال'), findsOneWidget);
-      expect(find.text('واتساب'), findsOneWidget);
+      expect(find.text('اتصال'), findsNWidgets(2));
+      expect(find.text('واتساب'), findsNWidgets(2));
 
       await tester.pumpWidget(const SizedBox.shrink());
     });

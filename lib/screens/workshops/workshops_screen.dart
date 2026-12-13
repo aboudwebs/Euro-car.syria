@@ -149,8 +149,6 @@ class WorkshopDirectoryItemsScreenState extends State<WorkshopsScreen> {
                                 separatorBuilder: (_, __) => const SizedBox(height: 10),
                                 itemBuilder: (context, index) => WorkshopDirectoryItemCard(
                                   workshop: shown[index],
-                                  onCall: () => _openPhone(shown[index].phone),
-                                  onWhatsApp: () => _openWhatsApp(shown[index].whatsappPhone),
                                   onDetails: () => _openDetails(shown[index]),
                                 ),
                               ),
@@ -203,89 +201,75 @@ class WorkshopDirectoryItem {
 }
 
 class WorkshopDirectoryItemCard extends StatelessWidget {
-  const WorkshopDirectoryItemCard({super.key, required this.workshop, required this.onCall, required this.onWhatsApp, required this.onDetails});
+  const WorkshopDirectoryItemCard({super.key, required this.workshop, required this.onDetails});
 
   final WorkshopDirectoryItem workshop;
-  final VoidCallback onCall;
-  final VoidCallback onWhatsApp;
   final VoidCallback onDetails;
 
   @override
   Widget build(BuildContext context) {
     final Palette p = Palette.of(context);
     return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: p.panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: p.line)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+      decoration: BoxDecoration(
+        color: p.panel,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: p.line),
+      ),
+      child: Row(
         children: <Widget>[
-          if (workshop.photos.isNotEmpty) ...<Widget>[
-            ClipRRect(
-              borderRadius: BorderRadius.circular(13),
-              child: SizedBox(
-                height: 150,
-                width: double.infinity,
-                child: Image.network(workshop.photos.first, fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => ColoredBox(color: p.primary.withValues(alpha: .08), child: const Icon(Icons.home_repair_service_outlined))),
-              ),
-            ),
-            const SizedBox(height: 12),
-          ],
-          Row(
-            children: <Widget>[
-              CircleAvatar(
-                radius: 25,
-                backgroundColor: p.primary.withValues(alpha: .12),
-                backgroundImage: workshop.avatarUrl != null && workshop.avatarUrl!.isNotEmpty ? NetworkImage(workshop.avatarUrl!) : null,
-                child: workshop.avatarUrl == null || workshop.avatarUrl!.isEmpty
-                    ? Icon(Icons.home_repair_service_rounded, color: p.primary)
-                    : null,
-              ),
-              const SizedBox(width: 12),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
-                Text(workshop.name, style: TextStyle(color: p.text, fontSize: 16, fontWeight: FontWeight.w900)),
-                if (workshop.city.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Row(children: <Widget>[Icon(Icons.location_on_outlined, size: 15, color: p.muted), const SizedBox(width: 3), Text(workshop.city, style: TextStyle(color: p.muted, fontSize: 12))])),
-              ])),
-            ],
+          CircleAvatar(
+            radius: 23,
+            backgroundColor: p.primary.withValues(alpha: .12),
+            backgroundImage: workshop.avatarUrl != null && workshop.avatarUrl!.isNotEmpty
+                ? NetworkImage(workshop.avatarUrl!)
+                : null,
+            child: workshop.avatarUrl == null || workshop.avatarUrl!.isEmpty
+                ? Icon(Icons.home_repair_service_rounded, color: p.primary, size: 22)
+                : null,
           ),
-          if (workshop.description.isNotEmpty)
-            Padding(padding: const EdgeInsets.only(top: 10), child: Text(workshop.description, maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.muted, fontSize: 12))),
-          if (workshop.address.isNotEmpty || workshop.area.isNotEmpty)
-            Padding(padding: const EdgeInsets.only(top: 7), child: Row(children: <Widget>[
-              Icon(Icons.place_outlined, size: 15, color: p.muted),
-              const SizedBox(width: 4),
-              Expanded(child: Text([workshop.area, workshop.address].where((s) => s.trim().isNotEmpty).join(' - '), style: TextStyle(color: p.muted, fontSize: 12))),
-            ])),
-          if (workshop.workingHours.isNotEmpty)
-            Padding(padding: const EdgeInsets.only(top: 6), child: Row(children: <Widget>[
-              Icon(Icons.schedule_rounded, size: 15, color: p.muted),
-              const SizedBox(width: 4),
-              Expanded(child: Text(workshop.workingHours, style: TextStyle(color: p.muted, fontSize: 12))),
-            ])),
-          if (workshop.photos.length > 1)
-            Padding(padding: const EdgeInsets.only(top: 6), child: Text('+ ${workshop.photos.length - 1} صور إضافية', style: TextStyle(color: p.muted, fontSize: 11))),
-          if (workshop.specs.isNotEmpty) Padding(
-            padding: const EdgeInsets.only(top: 13),
-            child: Wrap(spacing: 6, runSpacing: 6, children: workshop.specs.map((s) => Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(color: p.primary.withValues(alpha: .08), borderRadius: BorderRadius.circular(20)),
-              child: Text(s, style: TextStyle(color: p.text, fontSize: 11, fontWeight: FontWeight.w600)),
-            )).toList()),
-          ),
-          const SizedBox(height: 14),
-          Row(children: <Widget>[
-            Expanded(child: OutlinedButton.icon(onPressed: onCall, icon: const Icon(Icons.call_outlined, size: 17), label: const Text('اتصال'))),
-            const SizedBox(width: 8),
-            Expanded(child: FilledButton.icon(onPressed: onWhatsApp, icon: const Icon(Icons.chat_rounded, size: 17), label: const Text('واتساب'))),
-          ]),
-          const SizedBox(height: 4),
-          SizedBox(
-            width: double.infinity,
-            child: TextButton.icon(
-              onPressed: onDetails,
-              icon: const Icon(Icons.arrow_forward_rounded, size: 17),
-              label: const Text('تفاصيل الورشة'),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Text(
+                  workshop.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: p.text, fontSize: 14, fontWeight: FontWeight.w800),
+                ),
+                if (workshop.city.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: 3),
+                  Row(
+                    children: <Widget>[
+                      Icon(Icons.location_on_outlined, size: 13, color: p.muted),
+                      const SizedBox(width: 3),
+                      Flexible(
+                        child: Text(
+                          workshop.city,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: p.muted, fontSize: 11),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ],
             ),
+          ),
+          const SizedBox(width: 6),
+          TextButton(
+            onPressed: onDetails,
+            style: TextButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: const Text('تفاصيل الورشة', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
           ),
         ],
       ),

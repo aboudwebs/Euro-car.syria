@@ -9,12 +9,12 @@ class WorkshopsScreen extends StatefulWidget {
   const WorkshopsScreen({super.key});
 
   @override
-  State<WorkshopsScreen> createState() => _WorkshopsScreenState();
+  State<WorkshopsScreen> createState() => WorkshopDirectoryItemsScreenState();
 }
 
-class _WorkshopsScreenState extends State<WorkshopsScreen> {
+class WorkshopDirectoryItemsScreenState extends State<WorkshopsScreen> {
   final TextEditingController _search = TextEditingController();
-  List<_Workshop> _workshops = const <_Workshop>[];
+  List<WorkshopDirectoryItem> _workshops = const <WorkshopDirectoryItem>[];
   bool _loading = true;
   String? _error;
 
@@ -36,9 +36,9 @@ class _WorkshopsScreenState extends State<WorkshopsScreen> {
       final AppState state = AppScope.read(context);
       final Map<String, dynamic> data = await state.api.getJson('/api/workshops', auth: false);
       final Object? raw = data['workshops'];
-      final List<_Workshop> items = raw is List
-          ? raw.whereType<Map<String, dynamic>>().map(_Workshop.fromJson).where((w) => w.name.isNotEmpty && w.phone.isNotEmpty).toList()
-          : <_Workshop>[];
+      final List<WorkshopDirectoryItem> items = raw is List
+          ? raw.whereType<Map<String, dynamic>>().map(WorkshopDirectoryItem.fromJson).where((w) => w.name.isNotEmpty && w.phone.isNotEmpty).toList()
+          : <WorkshopDirectoryItem>[];
       if (mounted) setState(() { _workshops = items; _loading = false; });
     } on ApiException catch (e) {
       if (mounted) setState(() { _error = e.message; _loading = false; });
@@ -47,7 +47,7 @@ class _WorkshopsScreenState extends State<WorkshopsScreen> {
     }
   }
 
-  List<_Workshop> get _filtered {
+  List<WorkshopDirectoryItem> get _filtered {
     final String q = _search.text.trim().toLowerCase();
     if (q.isEmpty) return _workshops;
     return _workshops.where((w) => '${w.name} ${w.city} ${w.specs.join(' ')}'.toLowerCase().contains(q)).toList();
@@ -75,7 +75,7 @@ class _WorkshopsScreenState extends State<WorkshopsScreen> {
     }
   }
 
-  void _openDetails(_Workshop workshop) {
+  void _openDetails(WorkshopDirectoryItem workshop) {
     Navigator.of(context).push<void>(
       MaterialPageRoute<void>(builder: (_) => WorkshopDetailsScreen(
         workshop: workshop,
@@ -88,7 +88,7 @@ class _WorkshopsScreenState extends State<WorkshopsScreen> {
   @override
   Widget build(BuildContext context) {
     final Palette p = Palette.of(context);
-    final List<_Workshop> shown = _filtered;
+    final List<WorkshopDirectoryItem> shown = _filtered;
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(title: const Text('ورشات الصيانة')),
@@ -147,7 +147,7 @@ class _WorkshopsScreenState extends State<WorkshopsScreen> {
                                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
                                 itemCount: shown.length,
                                 separatorBuilder: (_, __) => const SizedBox(height: 10),
-                                itemBuilder: (context, index) => _WorkshopCard(
+                                itemBuilder: (context, index) => WorkshopDirectoryItemCard(
                                   workshop: shown[index],
                                   onCall: () => _openPhone(shown[index].phone),
                                   onWhatsApp: () => _openWhatsApp(shown[index].whatsappPhone),
@@ -163,14 +163,14 @@ class _WorkshopsScreenState extends State<WorkshopsScreen> {
   }
 }
 
-class _Workshop {
-  const _Workshop({
+class WorkshopDirectoryItem {
+  const WorkshopDirectoryItem({
     required this.id, required this.name, required this.phone, required this.whatsappPhone,
     required this.city, required this.specs, required this.description, required this.area,
     required this.address, required this.workingHours, required this.photos,
   });
 
-  factory _Workshop.fromJson(Map<String, dynamic> json) => _Workshop(
+  factory WorkshopDirectoryItem.fromJson(Map<String, dynamic> json) => WorkshopDirectoryItem(
     id: json['id']?.toString() ?? '',
     name: json['name']?.toString().trim() ?? '',
     phone: json['phone']?.toString().trim() ?? '',
@@ -200,10 +200,10 @@ class _Workshop {
   final List<String> photos;
 }
 
-class _WorkshopCard extends StatelessWidget {
-  const _WorkshopCard({required this.workshop, required this.onCall, required this.onWhatsApp, required this.onDetails});
+class WorkshopDirectoryItemCard extends StatelessWidget {
+  const WorkshopDirectoryItemCard({required this.workshop, required this.onCall, required this.onWhatsApp, required this.onDetails});
 
-  final _Workshop workshop;
+  final WorkshopDirectoryItem workshop;
   final VoidCallback onCall;
   final VoidCallback onWhatsApp;
   final VoidCallback onDetails;
@@ -292,7 +292,7 @@ class WorkshopDetailsScreen extends StatelessWidget {
     required this.onWhatsApp,
   });
 
-  final _Workshop workshop;
+  final WorkshopDirectoryItem workshop;
   final VoidCallback onCall;
   final VoidCallback onWhatsApp;
 

@@ -607,7 +607,9 @@ class WorkshopDashboard {
     final DateTime? started = debtStartedAt;
     if (started == null) return null;
     final int elapsed = now.difference(started).inDays;
-    final int left = debtWindowDays - elapsed;
+    // Match the admin dashboard: the start date is day 1, so remaining days
+    // are 30 - (elapsed days + 1), never 30 - elapsed.
+    final int left = debtWindowDays - elapsed - 1;
     return left < 0 ? 0 : left;
   }
 }

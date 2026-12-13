@@ -341,6 +341,48 @@ void main() {
       });
     }
 
+    testWidgets('workshop directory opens a full details page from each card', (WidgetTester tester) async {
+      usePhoneScreen(tester);
+      final Map<String, dynamic> account = workshopJson();
+      final FakeServer server = serverFor(account)
+        ..reply('GET', '/api/workshops', <String, dynamic>{
+          'workshops': <Object>[
+            <String, dynamic>{
+              'id': 'workshop-1',
+              'name': 'ورشة تجريبية',
+              'phone': '0982026134',
+              'whatsappPhone': '0982026134',
+              'city': 'حمص',
+              'specs': <String>['BMW', 'Mercedes-Benz'],
+              'description': 'صيانة وإصلاح السيارات الألمانية',
+              'area': 'الإنشاءات',
+              'address': 'شارع الحضارة',
+              'workingHours': 'يومياً من 9 صباحاً حتى 6 مساءً',
+              'photos': <Object>[],
+            },
+          ],
+        });
+      final MemoryStore store = MemoryStore(<String, String>{tokenKey: 'tok-1', userKey: jsonEncode(account)});
+      await tester.pumpWidget(EuroApp(store: store, httpClient: server.client));
+      await settle(tester);
+
+      await tester.tap(find.text('الورشات').last);
+      await settle(tester);
+      expect(find.text('ورشة تجريبية'), findsOneWidget);
+      expect(find.text('تفاصيل الورشة'), findsOneWidget);
+
+      await tester.tap(find.text('تفاصيل الورشة'));
+      await settle(tester);
+      expect(find.text('ورشة تجريبية'), findsOneWidget);
+      expect(find.text('صيانة وإصلاح السيارات الألمانية'), findsOneWidget);
+      expect(find.textContaining('حمص - الإنشاءات - شارع الحضارة'), findsOneWidget);
+      expect(find.text('يومياً من 9 صباحاً حتى 6 مساءً'), findsOneWidget);
+      expect(find.text('اتصال'), findsOneWidget);
+      expect(find.text('واتساب'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
     const String lockMessage = 'يجب إضافة وتأكيد رقم الموبايل لتفعيل رابط الإحالة';
 
     testWidgets('a marketer without a confirmed phone sees the invitation buttons locked', (WidgetTester tester) async {

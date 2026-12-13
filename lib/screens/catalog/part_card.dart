@@ -67,7 +67,7 @@ class PartCard extends StatelessWidget {
           children: <Widget>[
             Expanded(
               child: Text(
-                part.brand,
+                part.displayBrand,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(color: p.primary, fontSize: 12.5, fontWeight: FontWeight.w500),
@@ -79,7 +79,7 @@ class PartCard extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Text(
-          part.name,
+          part.displayName,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(

@@ -94,7 +94,7 @@ class _Details extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
       children: <Widget>[
         Text(
-          part.name,
+          part.displayName,
           style: TextStyle(
             color: p.text,
             fontSize: 25,
@@ -166,7 +166,7 @@ class _Details extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                part.brand,
+                part.displayBrand,
                 style: TextStyle(color: p.text.withValues(alpha: 0.8), fontSize: 15),
               ),
               if (part.inStock) ...<Widget>[

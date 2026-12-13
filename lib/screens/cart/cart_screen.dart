@@ -978,7 +978,7 @@ class _CartLineTile extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
-                      part.name,
+                      part.displayName,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -993,7 +993,7 @@ class _CartLineTile extends StatelessWidget {
                       spacing: 6,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: <Widget>[
-                        Text(part.brand, style: TextStyle(color: p.muted, fontSize: 12.5)),
+                        Text(part.displayBrand, style: TextStyle(color: p.muted, fontSize: 12.5)),
                         Text('·', style: TextStyle(color: p.placeholder, fontSize: 12.5)),
                         PartNumberPlate(number: part.pn),
                       ],

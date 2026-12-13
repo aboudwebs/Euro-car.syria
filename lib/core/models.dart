@@ -3,6 +3,8 @@
 import 'config.dart';
 import 'json_utils.dart';
 import 'labels.dart';
+import 'display.dart';
+import 'i18n.dart';
 import 'text_utils.dart';
 
 /// The signed-in account (role workshop or marketer). The raw API map is kept so that unknown fields survive a
@@ -123,6 +125,8 @@ class Part {
     this.branch = '',
     this.image,
     this.category,
+    this.nameEn,
+    this.brandEn,
   });
 
   factory Part.fromJson(Map<String, dynamic> json) {
@@ -139,6 +143,8 @@ class Part {
       branch: asString(json['branch']),
       image: asOptionalString(json['image']),
       category: asOptionalString(json['category'])?.trim(),
+      nameEn: asOptionalString(json['name_en']) ?? asOptionalString(json['nameEn']),
+      brandEn: asOptionalString(json['brand_en']) ?? asOptionalString(json['brandEn']),
     );
   }
 
@@ -148,6 +154,13 @@ class Part {
 
   /// Catalogue section set by the admin (null when the part has none, or the server has no sections yet).
   final String? category;
+  /// Optional approved English name supplied by the catalog API.
+  final String? nameEn;
+  /// Optional official English make/brand name supplied by the catalog API.
+  final String? brandEn;
+
+  String get displayName => DisplayPrefs.isEnglish && (nameEn?.trim().isNotEmpty ?? false) ? nameEn!.trim() : tr(name);
+  String get displayBrand => DisplayPrefs.isEnglish && (brandEn?.trim().isNotEmpty ?? false) ? brandEn!.trim() : tr(brand);
 
   /// OEM part number.
   final String pn;

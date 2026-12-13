@@ -190,27 +190,155 @@ class EmptyState extends StatelessWidget {
   }
 }
 
-/// A centred spinner with a short explanation (the web app's blue ring spinner and caption).
-class LoadingBlock extends StatelessWidget {
+/// Native Flutter skeleton used while remote content is loading.
+/// It follows the app palette and replaces the old centered spinner.
+class LoadingBlock extends StatefulWidget {
   const LoadingBlock({super.key, required this.message});
 
   final String message;
 
   @override
+  State<LoadingBlock> createState() => _LoadingBlockState();
+}
+
+class _LoadingBlockState extends State<LoadingBlock> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1450),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Widget _line(Palette p, {double? width, required double height, double radius = 8}) {
+    return Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: p.glass2,
+        borderRadius: BorderRadius.circular(radius),
+      ),
+    );
+  }
+
+  Widget _partCard(Palette p, int index) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: <Color>[p.surfaceTop, p.surfaceBottom],
+        ),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: p.line),
+        boxShadow: p.cardShadow,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Container(
+                width: 88,
+                height: 88,
+                decoration: BoxDecoration(
+                  color: p.glass2,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: p.line),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      _line(p, width: index == 1 ? 76 : 92, height: 9),
+                      const SizedBox(height: 10),
+                      _line(p, width: double.infinity, height: 14, radius: 6),
+                      const SizedBox(height: 7),
+                      _line(p, width: index == 2 ? 104 : 132, height: 14, radius: 6),
+                      const SizedBox(height: 10),
+                      _line(p, width: 92, height: 9),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Divider(height: 1, color: p.line),
+          const SizedBox(height: 12),
+          Row(
+            children: <Widget>[
+              _line(p, width: 82, height: 19, radius: 6),
+              const Spacer(),
+              Container(
+                width: 112,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: p.glass2,
+                  borderRadius: BorderRadius.circular(22),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     final Palette p = Palette.of(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 48),
+      padding: const EdgeInsets.fromLTRB(0, 8, 0, 24),
       child: Column(
-        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          const SizedBox(
-            width: 32,
-            height: 32,
-            child: CircularProgressIndicator(strokeWidth: 2.5),
+          AnimatedBuilder(
+            animation: _controller,
+            builder: (BuildContext context, Widget? child) {
+              final double shift = -1.6 + (_controller.value * 3.2);
+              return ShaderMask(
+                blendMode: BlendMode.srcATop,
+                shaderCallback: (Rect bounds) => LinearGradient(
+                  begin: Alignment(shift, 0),
+                  end: Alignment(shift + 1.15, 0),
+                  colors: <Color>[
+                    p.glass2,
+                    p.glass1,
+                    p.accent.withValues(alpha: p.isDark ? 0.20 : 0.13),
+                    p.glass1,
+                    p.glass2,
+                  ],
+                  stops: const <double>[0, 0.28, 0.5, 0.72, 1],
+                ).createShader(bounds),
+                child: child,
+              );
+            },
+            child: Column(
+              children: <Widget>[
+                for (int index = 0; index < 3; index++) ...<Widget>[
+                  _partCard(p, index),
+                  if (index != 2) const SizedBox(height: 12),
+                ],
+              ],
+            ),
           ),
-          const SizedBox(height: 14),
-          Text(message, style: TextStyle(color: p.muted, fontSize: 13)),
+          const SizedBox(height: 16),
+          Center(
+            child: Text(
+              widget.message,
+              style: TextStyle(color: p.muted, fontSize: 12.5, fontWeight: FontWeight.w500),
+            ),
+          ),
         ],
       ),
     );

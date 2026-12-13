@@ -47,11 +47,7 @@ const int minNewPasswordLength = 8;
 /// Sign-in still accepts the old 4-character minimum so accounts created under the previous rule can log in.
 const int minLoginPasswordLength = 4;
 
-/// Support WhatsApp number (same number the web account page links to).
-const String supportWhatsApp = '963982026134';
-const String supportMessage = 'أريد التواصل مع دعم اليورو';
-const String developerName = 'QAMVIR';
-const String developerUrl = 'https://qamvir-syr.onrender.com/';
+const String developerUrl = 'https://aboudweb.onrender.com';
 
 /// The hosted API sleeps when idle (cold start), so requests get a generous timeout.
 const Duration requestTimeout = Duration(seconds: 60);

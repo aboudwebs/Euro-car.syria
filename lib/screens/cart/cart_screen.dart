@@ -19,6 +19,7 @@ import '../../theme/palette.dart';
 import '../../widgets/feedback.dart';
 import '../../widgets/inputs.dart';
 import '../../widgets/panel.dart';
+import '../../widgets/part_image.dart';
 import '../../widgets/part_plate.dart';
 import '../../widgets/pickers.dart';
 import '../../widgets/segmented.dart';
@@ -968,6 +969,10 @@ class _CartLineTile extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
+              if (part.image != null && isShowableImageUrl(part.image)) ...<Widget>[
+                PartImage(url: part.image!, size: 64, radius: 12),
+                const SizedBox(width: 11),
+              ],
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

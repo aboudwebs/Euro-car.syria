@@ -59,7 +59,7 @@ class AppState extends ChangeNotifier {
   SessionStatus _status = SessionStatus.restoring;
   AppUser? _user;
   String? _sessionNotice;
-  ThemeMode _themeMode = ThemeMode.dark;
+  ThemeMode _themeMode = ThemeMode.light;
 
   List<Part> _parts = const <Part>[];
   bool _partsLoading = false;
@@ -899,8 +899,10 @@ class AppState extends ChangeNotifier {
         return ThemeMode.light;
       case 'system':
         return ThemeMode.system;
-      default:
+      case 'dark':
         return ThemeMode.dark;
+      default:
+        return ThemeMode.light;
     }
   }
 

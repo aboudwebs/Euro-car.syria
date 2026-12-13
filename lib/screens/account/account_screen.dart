@@ -27,6 +27,8 @@ import 'about_screen.dart';
 import 'account_data_screen.dart';
 import 'addresses_screen.dart';
 import 'vehicles_screen.dart';
+import 'workshop_profile_screen.dart';
+import 'support_screen.dart';
 
 class AccountScreen extends StatefulWidget {
   const AccountScreen({super.key});
@@ -133,13 +135,6 @@ class _AccountScreenState extends State<AccountScreen> {
         _avatarBusy = false;
         _error = unexpectedMessage;
       });
-    }
-  }
-
-  Future<void> _openSupport() async {
-    final bool opened = await openExternalUrl(supportUrl());
-    if (!opened && mounted) {
-      showSnack(context, 'تعذر فتح واتساب. تأكد من تثبيته على الجهاز.');
     }
   }
 
@@ -324,10 +319,12 @@ class _AccountScreenState extends State<AccountScreen> {
               _linksPanel(p, state),
               const SectionTitle('المساعدة'),
               SecondaryButton(
-                label: 'التواصل مع الدعم عبر واتساب',
+                label: 'فتح مركز الدعم الفني',
                 icon: Icons.support_agent_rounded,
                 iconColor: p.ok,
-                onPressed: _openSupport,
+                onPressed: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute<void>(builder: (_) => const SupportScreen()),
+                ),
               ),
               const SizedBox(height: 10),
               _LogoutButton(onPressed: _confirmLogout),
@@ -353,9 +350,9 @@ class _AccountScreenState extends State<AccountScreen> {
               Center(
                 child: TextButton.icon(
                   onPressed: _openDeveloper,
-                  icon: Icon(Icons.open_in_new_rounded, size: 15, color: p.muted),
+                  icon: Icon(Icons.link_rounded, size: 15, color: p.muted),
                   label: Text(
-                    'تطوير $developerName',
+                    'المطور',
                     style: TextStyle(color: p.muted, fontSize: 12.5),
                   ),
                 ),
@@ -427,6 +424,17 @@ class _AccountScreenState extends State<AccountScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
       child: Column(
         children: <Widget>[
+          if (state.user?.isWorkshop == true) ...<Widget>[
+            _NavTile(
+              icon: Icons.home_repair_service_outlined,
+              title: 'ملف الورشة',
+              subtitle: 'بيانات الورشة، الاختصاصات والصور',
+              onTap: () => Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(builder: (_) => const WorkshopProfileScreen()),
+              ),
+            ),
+            Divider(height: 1, color: p.line),
+          ],
           _NavTile(
             icon: Icons.manage_accounts_outlined,
             title: 'بيانات الحساب',

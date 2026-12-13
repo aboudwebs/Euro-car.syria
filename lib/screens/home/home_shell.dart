@@ -119,51 +119,68 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           ),
           bottomNavigationBar: keyboardOpen
               ? null
-              : DecoratedBox(
-                  decoration: BoxDecoration(border: Border(top: BorderSide(color: p.barLine))),
-                  child: NavigationBar(
-                    selectedIndex: state.isGuest ? 0 : tab,
-                    onDestinationSelected: (int index) {
-                      if (state.isGuest ? index == 1 : index == 5) {
-                        _openWorkshops();
-                      } else {
-                        _selectTab(state, index);
-                      }
-                    },
-                    destinations: <Widget>[
-                      NavigationDestination(
-                        icon: const Icon(Icons.storefront_outlined),
-                        selectedIcon: const Icon(Icons.storefront_rounded),
-                        label: tr('الكتالوج'),
-                      ),
-                      if (!state.isGuest) ...<Widget>[
+              : SafeArea(
+                  top: false,
+                  minimum: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+                  child: Material(
+                    elevation: 20,
+                    color: p.barBg,
+                    shadowColor: Colors.black.withValues(alpha: 0.18),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(28),
+                      side: BorderSide(color: p.barLine),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: NavigationBar(
+                      animationDuration: const Duration(milliseconds: 420),
+                      backgroundColor: Colors.transparent,
+                      elevation: 0,
+                      indicatorColor: p.accent.withValues(alpha: p.isDark ? 0.22 : 0.10),
+                      indicatorShape: const StadiumBorder(),
+                      labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
+                      selectedIndex: state.isGuest ? 0 : tab,
+                      onDestinationSelected: (int index) {
+                        if (state.isGuest ? index == 1 : index == 5) {
+                          _openWorkshops();
+                        } else {
+                          _selectTab(state, index);
+                        }
+                      },
+                      destinations: <Widget>[
                         NavigationDestination(
-                          icon: _CartIcon(count: cartCount, selected: false),
-                          selectedIcon: _CartIcon(count: cartCount, selected: true),
-                          label: tr('السلة'),
+                          icon: const Icon(Icons.storefront_outlined),
+                          selectedIcon: const _AnimatedNavIcon(icon: Icons.storefront_rounded),
+                          label: tr('الكتالوج'),
                         ),
+                        if (!state.isGuest) ...<Widget>[
+                          NavigationDestination(
+                            icon: _CartIcon(count: cartCount, selected: false),
+                            selectedIcon: _AnimatedCartIcon(count: cartCount),
+                            label: tr('السلة'),
+                          ),
+                          NavigationDestination(
+                            icon: const Icon(Icons.receipt_long_outlined),
+                            selectedIcon: const _AnimatedNavIcon(icon: Icons.receipt_long_rounded),
+                            label: tr('طلباتي'),
+                          ),
+                          NavigationDestination(
+                            icon: const Icon(Icons.insights_outlined),
+                            selectedIcon: const _AnimatedNavIcon(icon: Icons.insights_rounded),
+                            label: tr('لوحتي'),
+                          ),
+                          NavigationDestination(
+                            icon: const Icon(Icons.person_outline_rounded),
+                            selectedIcon: const _AnimatedNavIcon(icon: Icons.person_rounded),
+                            label: tr('حسابي'),
+                          ),
+                        ],
                         NavigationDestination(
-                          icon: const Icon(Icons.receipt_long_outlined),
-                          selectedIcon: const Icon(Icons.receipt_long_rounded),
-                          label: tr('طلباتي'),
-                        ),
-                        NavigationDestination(
-                          icon: const Icon(Icons.insights_outlined),
-                          selectedIcon: const Icon(Icons.insights_rounded),
-                          label: tr('لوحتي'),
-                        ),
-                        NavigationDestination(
-                          icon: const Icon(Icons.person_outline_rounded),
-                          selectedIcon: const Icon(Icons.person_rounded),
-                          label: tr('حسابي'),
+                          icon: const Icon(Icons.home_repair_service_outlined),
+                          selectedIcon: const _AnimatedNavIcon(icon: Icons.home_repair_service_rounded),
+                          label: tr('الورشات'),
                         ),
                       ],
-                      NavigationDestination(
-                        icon: const Icon(Icons.home_repair_service_outlined),
-                        selectedIcon: const Icon(Icons.home_repair_service_rounded),
-                        label: tr('الورشات'),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
         ),
@@ -279,6 +296,43 @@ class _UserChip extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Subtle scale entrance for the active destination icon.
+class _AnimatedNavIcon extends StatelessWidget {
+  const _AnimatedNavIcon({required this.icon});
+
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0.88, end: 1),
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeOutBack,
+      builder: (BuildContext context, double scale, Widget? child) =>
+          Transform.scale(scale: scale, child: child),
+      child: Icon(icon),
+    );
+  }
+}
+
+class _AnimatedCartIcon extends StatelessWidget {
+  const _AnimatedCartIcon({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0.88, end: 1),
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeOutBack,
+      builder: (BuildContext context, double scale, Widget? child) =>
+          Transform.scale(scale: scale, child: child),
+      child: _CartIcon(count: count, selected: true),
     );
   }
 }

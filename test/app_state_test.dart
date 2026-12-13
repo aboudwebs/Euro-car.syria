@@ -156,7 +156,7 @@ void main() {
       h.store.failReads = true;
       await h.state.restore();
       expect(h.state.status, SessionStatus.signedOut);
-      expect(h.state.themeMode, ThemeMode.dark);
+      expect(h.state.themeMode, ThemeMode.light);
     });
 
     test('the saved theme is restored', () async {
@@ -164,7 +164,7 @@ void main() {
         'light': ThemeMode.light,
         'system': ThemeMode.system,
         'dark': ThemeMode.dark,
-        'purple': ThemeMode.dark,
+        'purple': ThemeMode.light,
       }.entries) {
         final Harness h = Harness(stored: <String, String>{themeKey: entry.key});
         await h.state.restore();
@@ -1396,17 +1396,17 @@ void main() {
       int notified = 0;
       h.state.addListener(() => notified++);
 
-      h.state.setThemeMode(ThemeMode.light);
-      h.state.setThemeMode(ThemeMode.light);
+      h.state.setThemeMode(ThemeMode.dark);
+      h.state.setThemeMode(ThemeMode.dark);
       await pumpEventQueue();
 
       expect(notified, 1);
-      expect(h.state.themeMode, ThemeMode.light);
-      expect(h.store.data[themeKey], 'light');
+      expect(h.state.themeMode, ThemeMode.dark);
+      expect(h.store.data[themeKey], 'dark');
 
       final Harness again = Harness(stored: h.store.data);
       await again.state.restore();
-      expect(again.state.themeMode, ThemeMode.light);
+      expect(again.state.themeMode, ThemeMode.dark);
     });
   });
 }

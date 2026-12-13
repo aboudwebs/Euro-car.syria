@@ -1,6 +1,7 @@
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart' hide Text;
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 import '../../core/api_client.dart';
 import '../../core/config.dart';
@@ -22,7 +23,7 @@ class UnifiedAuthScreen extends StatefulWidget {
   State<UnifiedAuthScreen> createState() => _UnifiedAuthScreenState();
 }
 
-enum _Mode { welcome, login, register }
+enum _Mode { welcome, login, register, registerOtp }
 
 class _UnifiedAuthScreenState extends State<UnifiedAuthScreen> {
   late final FirebaseIdentityService _firebase = FirebaseIdentityService();
@@ -135,6 +136,14 @@ class _UnifiedAuthScreenState extends State<UnifiedAuthScreen> {
 
   Future<void> _sendRegistrationOtp() async {
     if (_busy) return;
+    if (_name.text.trim().length < 2) {
+      setState(() => _error = 'أدخل اسمك الكامل.');
+      return;
+    }
+    if (_password.text.length < minNewPasswordLength) {
+      setState(() => _error = 'كلمة المرور يجب أن تكون 8 أحرف على الأقل.');
+      return;
+    }
     if (_phone.text.replaceAll(RegExp(r'[^0-9]'), '').length < 8) {
       setState(() => _error = 'أدخل رقم هاتف صحيحاً لإرسال رمز التحقق.');
       return;
@@ -150,7 +159,9 @@ class _UnifiedAuthScreenState extends State<UnifiedAuthScreen> {
       setState(() {
         _busy = false;
         _customerOtpToken = token;
-        _notice = 'تم إرسال رمز التحقق إلى هاتفك. أدخله لإكمال إنشاء الحساب.';
+        _otp.clear();
+        _mode = _Mode.registerOtp;
+        _notice = 'تم إرسال رمز التحقق إلى هاتفك.';
       });
     } on ApiException catch (error) {
       if (mounted) setState(() { _busy = false; _error = error.message; });
@@ -231,20 +242,20 @@ class _UnifiedAuthScreenState extends State<UnifiedAuthScreen> {
 
   Future<void> _authenticate(String provider) async {
     if (_busy) return;
-    if (_mode == _Mode.register && (_role == 'workshop' || _role == 'marketer') &&
+    if ((_mode == _Mode.register || _mode == _Mode.registerOtp) && (_role == 'workshop' || _role == 'marketer') &&
         _phone.text.replaceAll(RegExp(r'[^0-9]'), '').length < 8) {
       setState(() => _error = _role == 'workshop' ? 'رقم هاتف الورشة إلزامي، أدخل رقماً صحيحاً للتواصل معك.' : 'رقم الهاتف إلزامي لإنشاء هذا الحساب.');
       return;
     }
-    if (_mode == _Mode.register && _name.text.trim().length < 2) {
+    if ((_mode == _Mode.register || _mode == _Mode.registerOtp) && _name.text.trim().length < 2) {
       setState(() => _error = 'أدخل اسمك الكامل.');
       return;
     }
-    if (_mode == _Mode.register && _role != 'customer' && _password.text.length < minNewPasswordLength) {
+    if ((_mode == _Mode.register || _mode == _Mode.registerOtp) && _role != 'customer' && _password.text.length < minNewPasswordLength) {
       setState(() => _error = 'كلمة المرور الجديدة يجب أن تكون 8 أحرف على الأقل.');
       return;
     }
-    if (_mode == _Mode.register && _role != 'customer' &&
+    if ((_mode == _Mode.register || _mode == _Mode.registerOtp) && _role != 'customer' &&
         (_customerOtpToken == null || _otp.text.trim().length != 6)) {
       setState(() => _error = 'أرسل رمز التحقق وأدخله قبل إكمال التسجيل.');
       return;
@@ -270,7 +281,7 @@ class _UnifiedAuthScreenState extends State<UnifiedAuthScreen> {
       final AppState state = AppScope.read(context);
       final AuthResult result;
 
-      if (_mode == _Mode.register || _registrationFromLogin) {
+      if (_mode == _Mode.register || _mode == _Mode.registerOtp || _registrationFromLogin) {
         final referral = _signedReferral ?? parseReferral(_referral.text);
         result = await state.registerFirebase(
           idToken: idToken,
@@ -332,12 +343,18 @@ class _UnifiedAuthScreenState extends State<UnifiedAuthScreen> {
             image: true,
             label: 'شعار Euro Parts',
             child: Center(
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(18),
+              child: Container(
+                width: 96,
+                height: 96,
+                padding: const EdgeInsets.all(13),
+                decoration: BoxDecoration(
+                  color: p.panel,
+                  borderRadius: BorderRadius.circular(28),
+                  border: Border.all(color: p.line),
+                  boxShadow: p.cardShadow,
+                ),
                 child: Image.asset(
                   'branding/icon_1024.png',
-                  width: 82,
-                  height: 82,
                   fit: BoxFit.contain,
                   filterQuality: FilterQuality.high,
                 ),
@@ -345,8 +362,24 @@ class _UnifiedAuthScreenState extends State<UnifiedAuthScreen> {
             ),
           ),
           const SizedBox(height: 7),
-          Text('Euro Parts', textAlign: TextAlign.center,
-              style: TextStyle(color: p.muted, fontSize: 13, fontWeight: FontWeight.w700, letterSpacing: 1.1)),
+          Text('EURO PARTS', textAlign: TextAlign.center,
+              style: TextStyle(color: p.primary, fontSize: 13, fontWeight: FontWeight.w800, letterSpacing: 1.8)),
+          const SizedBox(height: 7),
+          Text(
+            _mode == _Mode.login ? 'أهلاً بعودتك' :
+            _mode == _Mode.registerOtp ? 'تحقق من رقم هاتفك' :
+            _mode == _Mode.register ? 'أنشئ حسابك وابدأ الآن' : 'قطع غيار سيارتك بمكان واحد',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: p.text, fontSize: 23, fontWeight: FontWeight.w900, height: 1.2),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            _mode == _Mode.login ? 'سجّل الدخول للمتابعة إلى حسابك' :
+            _mode == _Mode.registerOtp ? 'خطوة أخيرة لتفعيل حسابك بأمان' :
+            _mode == _Mode.register ? 'اختر بياناتك المناسبة لنوع الحساب' : 'اختر نوع حسابك للمتابعة',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: p.muted, fontSize: 13, height: 1.5),
+          ),
           if (_mode == _Mode.welcome)
             SizedBox(height: MediaQuery.sizeOf(context).height * 0.16)
           else
@@ -354,6 +387,7 @@ class _UnifiedAuthScreenState extends State<UnifiedAuthScreen> {
           if (_mode == _Mode.welcome) _welcome(),
           if (_mode == _Mode.login) _login(),
           if (_mode == _Mode.register) _register(p),
+          if (_mode == _Mode.registerOtp) _registrationOtp(p),
           if (_pending != null) ...[
             const SizedBox(height: 12),
             PendingApprovalCard(message: _pending!, onBack: () => _modeTo(_Mode.login)),
@@ -380,7 +414,7 @@ class _UnifiedAuthScreenState extends State<UnifiedAuthScreen> {
     if (_busy) return;
     setState(() {
       _role = role;
-      _mode = _Mode.login;
+      _mode = _Mode.register;
       _error = null;
       _notice = null;
       _pending = null;
@@ -390,7 +424,6 @@ class _UnifiedAuthScreenState extends State<UnifiedAuthScreen> {
   Widget _welcome() => AuthFormCard(
     title: 'أهلاً بك في Euro Parts',
     children: [
-      const Text('اختر نوع حسابك للمتابعة', textAlign: TextAlign.center),
       const SizedBox(height: 18),
       OutlinedButton.icon(
         onPressed: _busy ? null : () => _selectAccountType('workshop'),
@@ -467,9 +500,10 @@ class _UnifiedAuthScreenState extends State<UnifiedAuthScreen> {
       const Text('سجّل الدخول برقم الهاتف وكلمة المرور، أو باستخدام Google.', textAlign: TextAlign.center),
       const SizedBox(height: 10),
       AppTextField(controller: _phone, label: 'رقم الهاتف',
-          hint: '+963 9XXXXXXXX', keyboardType: TextInputType.phone, ltr: true, radius: 10),
+          hint: '+963 9XXXXXXXX', icon: Icons.phone_iphone_rounded,
+          keyboardType: TextInputType.phone, ltr: true, radius: 14),
       const SizedBox(height: 8),
-      PasswordField(controller: _oldPassword, label: 'كلمة المرور', radius: 10),
+      PasswordField(controller: _oldPassword, label: 'كلمة المرور', radius: 14),
       const SizedBox(height: 10),
       PrimaryButton(label: 'تسجيل الدخول', busy: _busy, onPressed: _legacyLogin),
       Align(
@@ -500,7 +534,7 @@ class _UnifiedAuthScreenState extends State<UnifiedAuthScreen> {
         AppTextField(controller: _name, label: 'الاسم الكامل', radius: 10),
         const SizedBox(height: 8),
         AppTextField(controller: _phone, label: 'رقم الهاتف', hint: '+963 9XXXXXXXX',
-            keyboardType: TextInputType.phone, ltr: true, radius: 10),
+            icon: Icons.phone_iphone_rounded, keyboardType: TextInputType.phone, ltr: true, radius: 14),
         const SizedBox(height: 8),
         PasswordField(controller: _password, label: 'كلمة المرور (8 أحرف على الأقل)', radius: 10),
         if (_role == 'workshop') ...[
@@ -520,51 +554,87 @@ class _UnifiedAuthScreenState extends State<UnifiedAuthScreen> {
           AppTextField(controller: _referral, label: 'كود المسوّق (اختياري)',
               readOnly: _signedReferral?.isSigned == true, ltr: true, radius: 10),
         ],
-        const SizedBox(height: 8),
-        AppTextField(controller: _otp, label: 'رمز التحقق SMS', hint: '6 أرقام',
-            keyboardType: TextInputType.number, ltr: true, radius: 10),
-        const SizedBox(height: 8),
-        SecondaryButton(
-          label: _customerOtpToken == null ? 'إرسال رمز التحقق' : 'إعادة إرسال رمز التحقق',
-          icon: Icons.sms_outlined,
-          onPressed: _busy ? null : _sendRegistrationOtp,
-        ),
-        const SizedBox(height: 8),
-        PrimaryButton(label: 'إنشاء حساب', icon: Icons.person_add_alt_1_rounded,
-            busy: _busy, onPressed: _registerPhoneAccount),
-        const SizedBox(height: 8),
-        _socialProviders(),
+        const SizedBox(height: 14),
+        PrimaryButton(label: 'متابعة إنشاء الحساب', icon: Icons.arrow_forward_rounded,
+            busy: _busy, onPressed: _sendRegistrationOtp),
       ],
       TextButton(onPressed: _busy ? null : () => _modeTo(_Mode.login), child: const Text('لديك حساب؟ تسجيل الدخول')),
     ],
   );
 
-  Widget _socialProviders() => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
+  Widget _registrationOtp(Palette p) => AuthFormCard(
+    title: 'تأكيد رقم الهاتف',
     children: [
-      OutlinedButton.icon(onPressed: _busy ? null : () => _authenticate('google'),
-          icon: const Icon(Icons.g_mobiledata_rounded, size: 25), label: Text(_mode == _Mode.register ? 'التسجيل باستخدام Google' : 'تسجيل الدخول باستخدام Google')),
-      const SizedBox(height: 8),
-      Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.55),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: Theme.of(context).dividerColor.withValues(alpha: 0.45)),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.lock_outline_rounded, size: 15, color: Theme.of(context).colorScheme.onSurfaceVariant),
-            const SizedBox(width: 7),
-            Text('هذه الخدمة ستتوفر قريباً',
-              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12, fontWeight: FontWeight.w600)),
-          ],
-        ),
-      ),
-      const SizedBox(height: 6),
-      OutlinedButton.icon(onPressed: null, icon: const Icon(Icons.apple_rounded, size: 21),
-          label: const Text('المتابعة باستخدام Apple')),
+      _accountTypeBadge(),
+      const SizedBox(height: 12),
+      Text('أدخل الرمز المكوّن من 6 أرقام الذي أرسلناه إلى ${_phone.text.trim()}.',
+          textAlign: TextAlign.center, style: TextStyle(color: p.muted, height: 1.5)),
+      const SizedBox(height: 18),
+      AppTextField(controller: _otp, label: 'رمز التحقق SMS', hint: '6 أرقام',
+          icon: Icons.mark_email_read_outlined, keyboardType: TextInputType.number, ltr: true, radius: 14),
+      const SizedBox(height: 14),
+      PrimaryButton(label: 'تأكيد وإنشاء الحساب', icon: Icons.verified_rounded,
+          busy: _busy, onPressed: _registerPhoneAccount),
+      TextButton.icon(onPressed: _busy ? null : _sendRegistrationOtp,
+          icon: const Icon(Icons.refresh_rounded), label: const Text('إعادة إرسال الرمز')),
+      _socialProviders(),
+      TextButton(onPressed: _busy ? null : () => _modeTo(_Mode.register),
+          child: const Text('تعديل بيانات الحساب')),
     ],
   );
+
+  Widget _socialProviders() {
+    final Color outline = Theme.of(context).dividerColor.withValues(alpha: 0.55);
+    final Color surface = Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.55);
+    Widget provider({required String label, required Widget icon, required VoidCallback? onTap, required bool enabled}) {
+      return Tooltip(
+        message: enabled ? label : '$label — قريباً',
+        child: Semantics(
+          button: true,
+          enabled: enabled,
+          label: label,
+          child: Material(
+            color: surface,
+            shape: CircleBorder(side: BorderSide(color: outline)),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: onTap,
+              child: SizedBox(width: 52, height: 52, child: Center(child: icon)),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      children: [
+        Row(
+          children: [
+            Expanded(child: Divider(color: outline)),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Text('أو', style: TextStyle(color: Palette.of(context).muted, fontSize: 12, fontWeight: FontWeight.w700)),
+            ),
+            Expanded(child: Divider(color: outline)),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Text('المتابعة باستخدام', style: TextStyle(color: Palette.of(context).muted, fontSize: 12)),
+        const SizedBox(height: 12),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            provider(label: 'Google', icon: const FaIcon(FontAwesomeIcons.google, size: 21, color: Color(0xFF4285F4)),
+                onTap: _busy ? null : () => _authenticate('google'), enabled: !_busy),
+            const SizedBox(width: 16),
+            provider(label: 'Apple', icon: const FaIcon(FontAwesomeIcons.apple, size: 25),
+                onTap: null, enabled: false),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Text('Apple قريباً', style: TextStyle(color: Palette.of(context).muted, fontSize: 11)),
+      ],
+    );
+  }
 }

@@ -97,8 +97,8 @@ class _Details extends StatelessWidget {
           part.name,
           style: TextStyle(
             color: p.text,
-            fontSize: 24,
-            fontWeight: FontWeight.w700,
+            fontSize: 25,
+            fontWeight: FontWeight.w800,
             letterSpacing: -0.3,
             height: 1.3,
           ),
@@ -108,14 +108,14 @@ class _Details extends StatelessWidget {
           'تفاصيل القطعة والسعر والتوافق مع السيارات',
           style: TextStyle(color: p.muted, fontSize: 14, height: 1.45),
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 16),
         Panel(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               if (imageUrl != null && isShowableImageUrl(imageUrl)) ...<Widget>[
-                PartImage(url: imageUrl, aspectRatio: 4 / 3, fit: BoxFit.contain, radius: 16),
+                PartImage(url: imageUrl, aspectRatio: 1.42, fit: BoxFit.contain, radius: 18),
                 const SizedBox(height: 16),
               ],
               Row(

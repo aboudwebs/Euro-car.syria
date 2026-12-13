@@ -1396,17 +1396,17 @@ void main() {
       int notified = 0;
       h.state.addListener(() => notified++);
 
-      h.state.setThemeMode(ThemeMode.light);
-      h.state.setThemeMode(ThemeMode.light);
+      h.state.setThemeMode(ThemeMode.dark);
+      h.state.setThemeMode(ThemeMode.dark);
       await pumpEventQueue();
 
       expect(notified, 1);
-      expect(h.state.themeMode, ThemeMode.light);
-      expect(h.store.data[themeKey], 'light');
+      expect(h.state.themeMode, ThemeMode.dark);
+      expect(h.store.data[themeKey], 'dark');
 
       final Harness again = Harness(stored: h.store.data);
       await again.state.restore();
-      expect(again.state.themeMode, ThemeMode.light);
+      expect(again.state.themeMode, ThemeMode.dark);
     });
   });
 }

@@ -32,6 +32,8 @@ class _WorkshopProfileScreenState extends State<WorkshopProfileScreen> {
   bool _loading = true;
   bool _saving = false;
   bool _photoBusy = false;
+  bool _isListed = true;
+  bool _listingBusy = false;
   String? _error;
   String? _notice;
 
@@ -61,6 +63,7 @@ class _WorkshopProfileScreenState extends State<WorkshopProfileScreen> {
       if (raw is! Map) throw const ApiException('بيانات ملف الورشة غير صالحة.');
       _name.text = raw['name']?.toString() ?? '';
       _avatarUrl = raw['avatar_url']?.toString();
+      _isListed = raw['is_listed'] != false;
       _city.text = raw['city']?.toString() ?? '';
       _description.text = raw['description']?.toString() ?? '';
       _whatsapp.text = raw['whatsapp_phone']?.toString() ?? '';
@@ -104,6 +107,52 @@ class _WorkshopProfileScreenState extends State<WorkshopProfileScreen> {
       if (mounted) setState(() { _saving = false; _error = e.message; });
     } catch (_) {
       if (mounted) setState(() { _saving = false; _error = 'تعذر حفظ بيانات الورشة.'; });
+    }
+  }
+
+  Future<void> _setListingVisibility(bool isListed) async {
+    if (_listingBusy || _isListed == isListed) return;
+    if (!isListed) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('إزالة الورشة من الدليل؟'),
+          content: const Text(
+            'سيتم إخفاء الورشة من دليل ورشات الصيانة فقط. سيبقى الحساب وملف الورشة والصور محفوظة، ويمكنك إعادة تفعيل ظهورها لاحقاً.',
+          ),
+          actions: <Widget>[
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')),
+            TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('إزالة من الدليل'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || confirmed != true) return;
+    }
+
+    setState(() { _listingBusy = true; });
+    try {
+      final data = await AppScope.read(context).api.postJson(
+        '/api/workshop/profile/listing',
+        <String, dynamic>{'isListed': isListed},
+      );
+      if (mounted) {
+        setState(() { _isListed = data['isListed'] == true; });
+        showSnack(
+          context,
+          isListed
+              ? 'تمت إعادة تفعيل ظهور الورشة في دليل الصيانة.'
+              : 'تم إخفاء الورشة من دليل الصيانة، وبياناتها ما زالت محفوظة.',
+        );
+      }
+    } on ApiException catch (e) {
+      if (mounted) showSnack(context, e.message);
+    } catch (_) {
+      if (mounted) showSnack(context, 'تعذر تحديث ظهور الورشة.');
+    } finally {
+      if (mounted) setState(() { _listingBusy = false; });
     }
   }
 
@@ -401,6 +450,58 @@ class _WorkshopProfileScreenState extends State<WorkshopProfileScreen> {
                         );
                       },
                     ),
+                  const SizedBox(height: 22),
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: p.panel,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: p.line),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        Row(
+                          children: <Widget>[
+                            Icon(
+                              _isListed ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                              color: _isListed ? p.ok : p.muted,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                _isListed ? 'الورشة ظاهرة في دليل الصيانة' : 'الورشة مخفية من دليل الصيانة',
+                                style: TextStyle(color: p.text, fontWeight: FontWeight.w800),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'يمكنك إخفاء الورشة مؤقتاً دون حذف حسابك أو بياناتك وصورك، ثم إعادة تفعيل ظهورها متى أردت.',
+                          style: TextStyle(color: p.muted, fontSize: 12),
+                        ),
+                        const SizedBox(height: 10),
+                        if (_isListed)
+                          OutlinedButton.icon(
+                            onPressed: _listingBusy ? null : () => _setListingVisibility(false),
+                            style: OutlinedButton.styleFrom(foregroundColor: p.errText),
+                            icon: _listingBusy
+                                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                                : const Icon(Icons.visibility_off_outlined),
+                            label: const Text('إزالة الورشة من دليل ورشات الصيانة'),
+                          )
+                        else
+                          FilledButton.icon(
+                            onPressed: _listingBusy ? null : () => _setListingVisibility(true),
+                            icon: _listingBusy
+                                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                                : const Icon(Icons.visibility_outlined),
+                            label: const Text('إعادة تفعيل ظهور الورشة'),
+                          ),
+                      ],
+                    ),
+                  ),
                   const SizedBox(height: 22),
                   SizedBox(
                     height: 52,

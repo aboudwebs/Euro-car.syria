@@ -7,6 +7,7 @@ import 'package:euro_cars/app.dart';
 import 'package:euro_cars/core/session_store.dart';
 import 'package:euro_cars/screens/account/account_data_screen.dart' show AccountDataScreen;
 import 'package:euro_cars/widgets/inputs.dart' show PrimaryButton, SecondaryButton;
+import 'package:euro_cars/widgets/part_plate.dart' show BrandMark;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -104,9 +105,8 @@ void main() {
       await settle(tester);
 
       expect(find.byWidgetPredicate((Widget widget) =>
-        widget is Image && widget.image is AssetImage &&
-        (widget.image as AssetImage).assetName == 'branding/icon_1024.png'), findsOneWidget);
-      expect(find.text('Euro Parts'), findsOneWidget);
+        widget is BrandMark), findsOneWidget);
+      expect(find.text('EURO PARTS'), findsOneWidget);
       expect(find.text('اختر نوع حسابك للمتابعة'), findsOneWidget);
     });
 

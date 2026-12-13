@@ -112,23 +112,26 @@ class PartCard extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                PartImage(url: imageUrl, size: 88),
-                const SizedBox(width: 12),
+                PartImage(url: imageUrl, size: 96, radius: 16),
+                const SizedBox(width: 14),
                 Expanded(child: info),
               ],
             )
           else
             info,
+          const SizedBox(height: 15),
+          Divider(height: 1, color: p.line),
           const SizedBox(height: 12),
           Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: <Widget>[
               Expanded(
                 child: Text(
                   formatUsd(part.price),
                   style: TextStyle(
                     color: p.text,
-                    fontSize: 19,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
                     letterSpacing: -0.2,
                   ),
                 ),
@@ -136,7 +139,7 @@ class PartCard extends StatelessWidget {
               _action(context, state, qty),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 9),
           Text(
             'اضغط لعرض التفاصيل والتوافق',
             style: TextStyle(color: p.muted.withValues(alpha: 0.9), fontSize: 12),

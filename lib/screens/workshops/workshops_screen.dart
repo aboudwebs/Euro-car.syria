@@ -165,7 +165,7 @@ class WorkshopDirectoryItemsScreenState extends State<WorkshopsScreen> {
 
 class WorkshopDirectoryItem {
   const WorkshopDirectoryItem({
-    required this.id, required this.name, required this.phone, required this.whatsappPhone,
+    required this.id, required this.name, required this.phone, required this.whatsappPhone, required this.avatarUrl,
     required this.city, required this.specs, required this.description, required this.area,
     required this.address, required this.workingHours, required this.photos,
   });
@@ -176,6 +176,7 @@ class WorkshopDirectoryItem {
     phone: json['phone']?.toString().trim() ?? '',
     whatsappPhone: json['whatsappPhone']?.toString().trim().isNotEmpty == true
         ? json['whatsappPhone'].toString().trim() : (json['phone']?.toString().trim() ?? ''),
+    avatarUrl: json['avatarUrl']?.toString(),
     city: json['city']?.toString().trim() ?? '',
     specs: json['specs'] is List ? (json['specs'] as List).whereType<String>().toList() : const <String>[],
     description: json['description']?.toString() ?? '',
@@ -191,6 +192,7 @@ class WorkshopDirectoryItem {
   final String name;
   final String phone;
   final String whatsappPhone;
+  final String? avatarUrl;
   final String city;
   final List<String> specs;
   final String description;
@@ -231,7 +233,14 @@ class WorkshopDirectoryItemCard extends StatelessWidget {
           ],
           Row(
             children: <Widget>[
-              Container(width: 46, height: 46, decoration: BoxDecoration(color: p.primary.withValues(alpha: .12), borderRadius: BorderRadius.circular(14)), child: Icon(Icons.home_repair_service_rounded, color: p.primary)),
+              CircleAvatar(
+                radius: 25,
+                backgroundColor: p.primary.withValues(alpha: .12),
+                backgroundImage: workshop.avatarUrl != null && workshop.avatarUrl!.isNotEmpty ? NetworkImage(workshop.avatarUrl!) : null,
+                child: workshop.avatarUrl == null || workshop.avatarUrl!.isEmpty
+                    ? Icon(Icons.home_repair_service_rounded, color: p.primary)
+                    : null,
+              ),
               const SizedBox(width: 12),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
                 Text(workshop.name, style: TextStyle(color: p.text, fontSize: 16, fontWeight: FontWeight.w900)),
@@ -343,7 +352,20 @@ class WorkshopDetailsScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 20),
               ],
-              Text(workshop.name, style: TextStyle(color: p.text, fontSize: 23, fontWeight: FontWeight.w900)),
+              Row(
+                children: <Widget>[
+                  CircleAvatar(
+                    radius: 34,
+                    backgroundColor: p.primary.withValues(alpha: .12),
+                    backgroundImage: workshop.avatarUrl != null && workshop.avatarUrl!.isNotEmpty ? NetworkImage(workshop.avatarUrl!) : null,
+                    child: workshop.avatarUrl == null || workshop.avatarUrl!.isEmpty
+                        ? Icon(Icons.home_repair_service_rounded, color: p.primary, size: 30)
+                        : null,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(workshop.name, style: TextStyle(color: p.text, fontSize: 23, fontWeight: FontWeight.w900))),
+                ],
+              ),
               if (workshop.city.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 7),

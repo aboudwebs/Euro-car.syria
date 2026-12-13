@@ -343,12 +343,18 @@ class _UnifiedAuthScreenState extends State<UnifiedAuthScreen> {
             image: true,
             label: 'شعار Euro Parts',
             child: Center(
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(18),
+              child: Container(
+                width: 96,
+                height: 96,
+                padding: const EdgeInsets.all(13),
+                decoration: BoxDecoration(
+                  color: p.panel,
+                  borderRadius: BorderRadius.circular(28),
+                  border: Border.all(color: p.line),
+                  boxShadow: p.cardShadow,
+                ),
                 child: Image.asset(
                   'branding/icon_1024.png',
-                  width: 82,
-                  height: 82,
                   fit: BoxFit.contain,
                   filterQuality: FilterQuality.high,
                 ),

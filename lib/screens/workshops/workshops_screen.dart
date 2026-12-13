@@ -149,8 +149,6 @@ class WorkshopDirectoryItemsScreenState extends State<WorkshopsScreen> {
                                 separatorBuilder: (_, __) => const SizedBox(height: 10),
                                 itemBuilder: (context, index) => WorkshopDirectoryItemCard(
                                   workshop: shown[index],
-                                  onCall: () => _openPhone(shown[index].phone),
-                                  onWhatsApp: () => _openWhatsApp(shown[index].whatsappPhone),
                                   onDetails: () => _openDetails(shown[index]),
                                 ),
                               ),
@@ -203,11 +201,9 @@ class WorkshopDirectoryItem {
 }
 
 class WorkshopDirectoryItemCard extends StatelessWidget {
-  const WorkshopDirectoryItemCard({super.key, required this.workshop, required this.onCall, required this.onWhatsApp, required this.onDetails});
+  const WorkshopDirectoryItemCard({super.key, required this.workshop, required this.onDetails});
 
   final WorkshopDirectoryItem workshop;
-  final VoidCallback onCall;
-  final VoidCallback onWhatsApp;
   final VoidCallback onDetails;
 
   @override

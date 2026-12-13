@@ -201,7 +201,7 @@ class WorkshopDirectoryItem {
 }
 
 class WorkshopDirectoryItemCard extends StatelessWidget {
-  const WorkshopDirectoryItemCard({required this.workshop, required this.onCall, required this.onWhatsApp, required this.onDetails});
+  const WorkshopDirectoryItemCard({super.key, required this.workshop, required this.onCall, required this.onWhatsApp, required this.onDetails});
 
   final WorkshopDirectoryItem workshop;
   final VoidCallback onCall;

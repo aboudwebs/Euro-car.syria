@@ -1,3 +1,4 @@
+import 'package:euro_cars/core/display.dart';
 import 'package:euro_cars/core/models.dart';
 import 'package:euro_cars/core/labels.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -113,6 +114,22 @@ void main() {
       expect(part.searchText, contains('فلتر'));
       expect(part.searchText, contains('bmw'));
       expect(part.searchText, contains('x5'));
+    });
+
+    test('uses localized catalog name and brand when provided', () {
+      DisplayPrefs.language = languageEnglish;
+      final Part part = Part.fromJson(<String, dynamic>{
+        'id': 'p-en',
+        'name': 'فلتر زيت',
+        'name_en': 'Oil Filter',
+        'brand': 'بي ام',
+        'brand_en': 'BMW',
+      });
+      expect(part.displayName, 'Oil Filter');
+      expect(part.displayBrand, 'BMW');
+      DisplayPrefs.reset();
+      expect(part.displayName, 'فلتر زيت');
+      expect(part.displayBrand, 'بي ام');
     });
 
     test('has safe defaults for a missing row', () {

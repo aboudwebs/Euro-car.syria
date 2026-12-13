@@ -424,7 +424,6 @@ class _UnifiedAuthScreenState extends State<UnifiedAuthScreen> {
   Widget _welcome() => AuthFormCard(
     title: 'أهلاً بك في Euro Parts',
     children: [
-      const Text('اختر نوع حسابك للمتابعة', textAlign: TextAlign.center),
       const SizedBox(height: 18),
       OutlinedButton.icon(
         onPressed: _busy ? null : () => _selectAccountType('workshop'),

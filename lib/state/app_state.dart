@@ -899,6 +899,8 @@ class AppState extends ChangeNotifier {
         return ThemeMode.light;
       case 'system':
         return ThemeMode.system;
+      case 'dark':
+        return ThemeMode.dark;
       default:
         return ThemeMode.light;
     }

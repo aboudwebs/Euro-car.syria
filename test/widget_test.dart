@@ -387,14 +387,20 @@ void main() {
       expect(find.text('ورشة تجريبية'), findsOneWidget);
       expect(find.text('تفاصيل الورشة'), findsOneWidget);
 
+      // The directory card is intentionally compact; detailed information stays on the details page.
+      expect(find.text('صيانة وإصلاح السيارات الألمانية'), findsNothing);
+      expect(find.text('يومياً من 9 صباحاً حتى 6 مساءً'), findsNothing);
+      expect(find.text('اتصال'), findsNothing);
+      expect(find.text('واتساب'), findsNothing);
+
       await tester.tap(find.text('تفاصيل الورشة'));
       await settle(tester);
       expect(find.text('ورشة تجريبية'), findsNWidgets(2));
-      expect(find.text('صيانة وإصلاح السيارات الألمانية'), findsNWidgets(2));
+      expect(find.text('صيانة وإصلاح السيارات الألمانية'), findsOneWidget);
       expect(find.textContaining('حمص - الإنشاءات - شارع الحضارة'), findsOneWidget);
-      expect(find.text('يومياً من 9 صباحاً حتى 6 مساءً'), findsNWidgets(2));
-      expect(find.text('اتصال'), findsNWidgets(2));
-      expect(find.text('واتساب'), findsNWidgets(2));
+      expect(find.text('يومياً من 9 صباحاً حتى 6 مساءً'), findsOneWidget);
+      expect(find.text('اتصال'), findsOneWidget);
+      expect(find.text('واتساب'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());
     });

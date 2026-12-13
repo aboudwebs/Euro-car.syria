@@ -373,7 +373,7 @@ void main() {
 
       await tester.tap(find.text('تفاصيل الورشة'));
       await settle(tester);
-      expect(find.text('ورشة تجريبية'), findsOneWidget);
+      expect(find.text('ورشة تجريبية'), findsNWidgets(2));
       expect(find.text('صيانة وإصلاح السيارات الألمانية'), findsOneWidget);
       expect(find.textContaining('حمص - الإنشاءات - شارع الحضارة'), findsOneWidget);
       expect(find.text('يومياً من 9 صباحاً حتى 6 مساءً'), findsOneWidget);

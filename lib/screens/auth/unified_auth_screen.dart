@@ -356,8 +356,24 @@ class _UnifiedAuthScreenState extends State<UnifiedAuthScreen> {
             ),
           ),
           const SizedBox(height: 7),
-          Text('Euro Parts', textAlign: TextAlign.center,
-              style: TextStyle(color: p.muted, fontSize: 13, fontWeight: FontWeight.w700, letterSpacing: 1.1)),
+          Text('EURO PARTS', textAlign: TextAlign.center,
+              style: TextStyle(color: p.primary, fontSize: 13, fontWeight: FontWeight.w800, letterSpacing: 1.8)),
+          const SizedBox(height: 7),
+          Text(
+            _mode == _Mode.login ? 'أهلاً بعودتك' :
+            _mode == _Mode.registerOtp ? 'تحقق من رقم هاتفك' :
+            _mode == _Mode.register ? 'أنشئ حسابك وابدأ الآن' : 'قطع غيار سيارتك بمكان واحد',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: p.text, fontSize: 23, fontWeight: FontWeight.w900, height: 1.2),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            _mode == _Mode.login ? 'سجّل الدخول للمتابعة إلى حسابك' :
+            _mode == _Mode.registerOtp ? 'خطوة أخيرة لتفعيل حسابك بأمان' :
+            _mode == _Mode.register ? 'اختر بياناتك المناسبة لنوع الحساب' : 'اختر نوع حسابك للمتابعة',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: p.muted, fontSize: 13, height: 1.5),
+          ),
           if (_mode == _Mode.welcome)
             SizedBox(height: MediaQuery.sizeOf(context).height * 0.16)
           else
@@ -479,9 +495,10 @@ class _UnifiedAuthScreenState extends State<UnifiedAuthScreen> {
       const Text('سجّل الدخول برقم الهاتف وكلمة المرور، أو باستخدام Google.', textAlign: TextAlign.center),
       const SizedBox(height: 10),
       AppTextField(controller: _phone, label: 'رقم الهاتف',
-          hint: '+963 9XXXXXXXX', keyboardType: TextInputType.phone, ltr: true, radius: 10),
+          hint: '+963 9XXXXXXXX', icon: Icons.phone_iphone_rounded,
+          keyboardType: TextInputType.phone, ltr: true, radius: 14),
       const SizedBox(height: 8),
-      PasswordField(controller: _oldPassword, label: 'كلمة المرور', radius: 10),
+      PasswordField(controller: _oldPassword, label: 'كلمة المرور', radius: 14),
       const SizedBox(height: 10),
       PrimaryButton(label: 'تسجيل الدخول', busy: _busy, onPressed: _legacyLogin),
       Align(
@@ -512,7 +529,7 @@ class _UnifiedAuthScreenState extends State<UnifiedAuthScreen> {
         AppTextField(controller: _name, label: 'الاسم الكامل', radius: 10),
         const SizedBox(height: 8),
         AppTextField(controller: _phone, label: 'رقم الهاتف', hint: '+963 9XXXXXXXX',
-            keyboardType: TextInputType.phone, ltr: true, radius: 10),
+            icon: Icons.phone_iphone_rounded, keyboardType: TextInputType.phone, ltr: true, radius: 14),
         const SizedBox(height: 8),
         PasswordField(controller: _password, label: 'كلمة المرور (8 أحرف على الأقل)', radius: 10),
         if (_role == 'workshop') ...[
@@ -549,7 +566,7 @@ class _UnifiedAuthScreenState extends State<UnifiedAuthScreen> {
           textAlign: TextAlign.center, style: TextStyle(color: p.muted, height: 1.5)),
       const SizedBox(height: 18),
       AppTextField(controller: _otp, label: 'رمز التحقق SMS', hint: '6 أرقام',
-          keyboardType: TextInputType.number, ltr: true, radius: 12),
+          icon: Icons.mark_email_read_outlined, keyboardType: TextInputType.number, ltr: true, radius: 14),
       const SizedBox(height: 14),
       PrimaryButton(label: 'تأكيد وإنشاء الحساب', icon: Icons.verified_rounded,
           busy: _busy, onPressed: _registerPhoneAccount),
@@ -587,7 +604,18 @@ class _UnifiedAuthScreenState extends State<UnifiedAuthScreen> {
 
     return Column(
       children: [
-        Text('أو المتابعة باستخدام', style: TextStyle(color: Palette.of(context).muted, fontSize: 12)),
+        Row(
+          children: [
+            Expanded(child: Divider(color: outline)),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Text('أو', style: TextStyle(color: Palette.of(context).muted, fontSize: 12, fontWeight: FontWeight.w700)),
+            ),
+            Expanded(child: Divider(color: outline)),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Text('المتابعة باستخدام', style: TextStyle(color: Palette.of(context).muted, fontSize: 12)),
         const SizedBox(height: 12),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,

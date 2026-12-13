@@ -27,6 +27,8 @@ class _WorkshopProfileScreenState extends State<WorkshopProfileScreen> {
   final _hours = TextEditingController();
   final Set<String> _specs = <String>{};
   List<_WorkshopPhoto> _photos = <_WorkshopPhoto>[];
+  String? _avatarUrl;
+  bool _avatarBusy = false;
   bool _loading = true;
   bool _saving = false;
   bool _photoBusy = false;
@@ -58,6 +60,7 @@ class _WorkshopProfileScreenState extends State<WorkshopProfileScreen> {
       final raw = data['profile'];
       if (raw is! Map) throw const ApiException('بيانات ملف الورشة غير صالحة.');
       _name.text = raw['name']?.toString() ?? '';
+      _avatarUrl = raw['avatar_url']?.toString();
       _city.text = raw['city']?.toString() ?? '';
       _description.text = raw['description']?.toString() ?? '';
       _whatsapp.text = raw['whatsapp_phone']?.toString() ?? '';
@@ -101,6 +104,61 @@ class _WorkshopProfileScreenState extends State<WorkshopProfileScreen> {
       if (mounted) setState(() { _saving = false; _error = e.message; });
     } catch (_) {
       if (mounted) setState(() { _saving = false; _error = 'تعذر حفظ بيانات الورشة.'; });
+    }
+  }
+
+  Future<void> _changeAvatar() async {
+    if (_avatarBusy) return;
+    setState(() { _avatarBusy = true; });
+    try {
+      final result = await pickPhoto(context, maxSide: 900, quality: 88);
+      if (!mounted || result.bytes == null) {
+        if (mounted && result.error != null) showSnack(context, result.error!);
+        return;
+      }
+      final Uint8List bytes = result.bytes!;
+      final String? ext = imageExtension(bytes);
+      if (ext == null) {
+        showSnack(context, 'صيغة الصورة غير مدعومة.');
+        return;
+      }
+      final data = await AppScope.read(context).api.postMultipart(
+        '/api/workshop/profile/avatar',
+        fields: const <String, String>{},
+        files: <UploadFile>[UploadFile(field: 'image', bytes: bytes, filename: 'workshop-avatar.$ext')],
+      );
+      if (mounted) {
+        setState(() { _avatarUrl = data['avatarUrl']?.toString(); });
+        showSnack(context, data['storageCleanupPending'] == true
+            ? 'تم تغيير الصورة، وسيتم تنظيف الصورة القديمة لاحقاً.'
+            : 'تم تحديث الصورة الرمزية للورشة.');
+      }
+    } on ApiException catch (e) {
+      if (mounted) showSnack(context, e.message);
+    } catch (_) {
+      if (mounted) showSnack(context, 'تعذر تحديث الصورة الرمزية.');
+    } finally {
+      if (mounted) setState(() { _avatarBusy = false; });
+    }
+  }
+
+  Future<void> _removeAvatar() async {
+    if (_avatarBusy || _avatarUrl == null || _avatarUrl!.isEmpty) return;
+    setState(() { _avatarBusy = true; });
+    try {
+      final data = await AppScope.read(context).api.deleteJson('/api/workshop/profile/avatar');
+      if (mounted) {
+        setState(() { _avatarUrl = null; });
+        showSnack(context, data['storageCleanupPending'] == true
+            ? 'تم حذف الصورة، لكن تنظيف ملف التخزين مؤجل.'
+            : 'تم حذف الصورة الرمزية.');
+      }
+    } on ApiException catch (e) {
+      if (mounted) showSnack(context, e.message);
+    } catch (_) {
+      if (mounted) showSnack(context, 'تعذر حذف الصورة الرمزية.');
+    } finally {
+      if (mounted) setState(() { _avatarBusy = false; });
     }
   }
 
@@ -227,6 +285,47 @@ class _WorkshopProfileScreenState extends State<WorkshopProfileScreen> {
                 children: <Widget>[
                   if (_error != null) _message(_error!, p.errText),
                   if (_notice != null) _message(_notice!, p.ok),
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(color: p.panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: p.line)),
+                    child: Column(
+                      children: <Widget>[
+                        CircleAvatar(
+                          radius: 46,
+                          backgroundColor: p.primary.withValues(alpha: .10),
+                          backgroundImage: _avatarUrl != null && _avatarUrl!.isNotEmpty ? NetworkImage(_avatarUrl!) : null,
+                          child: _avatarUrl == null || _avatarUrl!.isEmpty
+                              ? Icon(Icons.home_repair_service_rounded, color: p.primary, size: 38)
+                              : null,
+                        ),
+                        const SizedBox(height: 8),
+                        Text('الصورة الرمزية للورشة', style: TextStyle(color: p.text, fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 4),
+                        Text('تظهر بجانب اسم الورشة في دليل ورشات الصيانة.', style: TextStyle(color: p.muted, fontSize: 12), textAlign: TextAlign.center),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          spacing: 8,
+                          children: <Widget>[
+                            OutlinedButton.icon(
+                              onPressed: _avatarBusy ? null : _changeAvatar,
+                              icon: _avatarBusy
+                                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                                  : const Icon(Icons.add_a_photo_outlined),
+                              label: Text(_avatarUrl == null ? 'اختيار صورة' : 'تغيير الصورة'),
+                            ),
+                            if (_avatarUrl != null && _avatarUrl!.isNotEmpty)
+                              TextButton.icon(
+                                onPressed: _avatarBusy ? null : _removeAvatar,
+                                icon: const Icon(Icons.delete_outline_rounded),
+                                label: const Text('حذف'),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
                   _field('اسم الورشة *', _name),
                   Padding(
                     padding: const EdgeInsets.only(bottom: 12),

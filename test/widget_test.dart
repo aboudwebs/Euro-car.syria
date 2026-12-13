@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'package:euro_cars/app.dart';
 import 'package:euro_cars/core/session_store.dart';
 import 'package:euro_cars/screens/account/account_data_screen.dart' show AccountDataScreen;
+import 'package:euro_cars/screens/workshops/workshops_screen.dart' show WorkshopDirectoryItem;
 import 'package:euro_cars/widgets/inputs.dart' show PrimaryButton, SecondaryButton;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -60,6 +61,21 @@ Future<void> openLoginFromRegistration(WidgetTester tester, {String role = 'work
 }
 void main() {
   setUpAll(loadAppFont);
+
+  test('workshop directory model reads the separate avatar URL', () {
+    final WorkshopDirectoryItem workshop = WorkshopDirectoryItem.fromJson(<String, dynamic>{
+      'id': 'workshop-avatar-test',
+      'name': 'ورشة الصورة',
+      'phone': '0982026134',
+      'whatsappPhone': '0982026134',
+      'avatarUrl': 'https://example.test/workshop-avatar.jpg',
+      'city': 'حمص',
+      'specs': <String>['BMW'],
+      'photos': <Object>[],
+    });
+    expect(workshop.avatarUrl, 'https://example.test/workshop-avatar.jpg');
+    expect(workshop.photos, isEmpty);
+  });
 
   group('first launch onboarding', () {
     testWidgets('shows four intro pages and skip opens authentication', (WidgetTester tester) async {

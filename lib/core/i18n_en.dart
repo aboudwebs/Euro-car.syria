@@ -545,6 +545,7 @@ const Map<String, String> enTexts = <String, String>{
   'شركة / ورشة': "Company / workshop",
   'عميل': "Customer",
   'اعثر على ورشة وتواصل معها مباشرة': "Find a workshop and contact it directly",
+  'ملف الورشة': "Workshop profile",
   'تفاصيل الورشة': "Workshop details",
   'مركز الدعم الفني': "Technical support center",
   'الأسئلة الشائعة وإرسال طلب مساعدة': "Frequently asked questions and submit a support request",

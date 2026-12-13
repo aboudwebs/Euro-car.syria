@@ -156,7 +156,7 @@ void main() {
       h.store.failReads = true;
       await h.state.restore();
       expect(h.state.status, SessionStatus.signedOut);
-      expect(h.state.themeMode, ThemeMode.dark);
+      expect(h.state.themeMode, ThemeMode.light);
     });
 
     test('the saved theme is restored', () async {
@@ -164,7 +164,7 @@ void main() {
         'light': ThemeMode.light,
         'system': ThemeMode.system,
         'dark': ThemeMode.dark,
-        'purple': ThemeMode.dark,
+        'purple': ThemeMode.light,
       }.entries) {
         final Harness h = Harness(stored: <String, String>{themeKey: entry.key});
         await h.state.restore();

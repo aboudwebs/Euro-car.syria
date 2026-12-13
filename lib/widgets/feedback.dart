@@ -204,7 +204,7 @@ class LoadingBlock extends StatefulWidget {
 class _LoadingBlockState extends State<LoadingBlock> with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1600),
+    duration: const Duration(milliseconds: 1450),
   )..repeat();
 
   @override
@@ -213,7 +213,7 @@ class _LoadingBlockState extends State<LoadingBlock> with SingleTickerProviderSt
     super.dispose();
   }
 
-  Widget _placeholder(Palette p, {double? width, required double height, double radius = 9}) {
+  Widget _line(Palette p, {double? width, required double height, double radius = 8}) {
     return Container(
       width: width,
       height: height,
@@ -224,83 +224,119 @@ class _LoadingBlockState extends State<LoadingBlock> with SingleTickerProviderSt
     );
   }
 
+  Widget _partCard(Palette p, int index) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: <Color>[p.surfaceTop, p.surfaceBottom],
+        ),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: p.line),
+        boxShadow: p.cardShadow,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Container(
+                width: 88,
+                height: 88,
+                decoration: BoxDecoration(
+                  color: p.glass2,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: p.line),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      _line(p, width: index == 1 ? 76 : 92, height: 9),
+                      const SizedBox(height: 10),
+                      _line(p, width: double.infinity, height: 14, radius: 6),
+                      const SizedBox(height: 7),
+                      _line(p, width: index == 2 ? 104 : 132, height: 14, radius: 6),
+                      const SizedBox(height: 10),
+                      _line(p, width: 92, height: 9),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Divider(height: 1, color: p.line),
+          const SizedBox(height: 12),
+          Row(
+            children: <Widget>[
+              _line(p, width: 82, height: 19, radius: 6),
+              const Spacer(),
+              Container(
+                width: 112,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: p.glass2,
+                  borderRadius: BorderRadius.circular(22),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final Palette p = Palette.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(0, 12, 0, 28),
+      padding: const EdgeInsets.fromLTRB(0, 8, 0, 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          ShaderMask(
-            blendMode: BlendMode.srcATop,
-            shaderCallback: (Rect bounds) => LinearGradient(
-              begin: Alignment(-1 + (_controller.value * 2), 0),
-              end: Alignment(1 + (_controller.value * 2), 0),
-              colors: <Color>[p.glass2, p.glass1, p.glass2],
-              stops: const <double>[0.1, 0.5, 0.9],
-            ).createShader(bounds),
+          AnimatedBuilder(
+            animation: _controller,
+            builder: (BuildContext context, Widget? child) {
+              final double shift = -1.6 + (_controller.value * 3.2);
+              return ShaderMask(
+                blendMode: BlendMode.srcATop,
+                shaderCallback: (Rect bounds) => LinearGradient(
+                  begin: Alignment(shift, 0),
+                  end: Alignment(shift + 1.15, 0),
+                  colors: <Color>[
+                    p.glass2,
+                    p.glass1,
+                    p.accent.withValues(alpha: p.isDark ? 0.20 : 0.13),
+                    p.glass1,
+                    p.glass2,
+                  ],
+                  stops: const <double>[0, 0.28, 0.5, 0.72, 1],
+                ).createShader(bounds),
+                child: child,
+              );
+            },
             child: Column(
               children: <Widget>[
                 for (int index = 0; index < 3; index++) ...<Widget>[
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: p.surfaceBottom,
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: p.line.withValues(alpha: 0.8)),
-                    ),
-                    child: Row(
-                      children: <Widget>[
-                        _placeholder(p, width: 48, height: 48, radius: 24),
-                        const SizedBox(width: 13),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
-                              _placeholder(p, width: index == 1 ? 132 : 164, height: 12),
-                              const SizedBox(height: 9),
-                              _placeholder(p, width: double.infinity, height: 9, radius: 7),
-                              const SizedBox(height: 7),
-                              _placeholder(p, width: index == 2 ? 110 : 142, height: 9, radius: 7),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (index != 2) const SizedBox(height: 11),
+                  _partCard(p, index),
+                  if (index != 2) const SizedBox(height: 12),
                 ],
               ],
             ),
           ),
-          const SizedBox(height: 15),
+          const SizedBox(height: 16),
           Center(
             child: Text(
               widget.message,
-              style: TextStyle(color: p.muted, fontSize: 12.5),
-            ),
-          ),
-          const SizedBox(height: 8),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(20),
-            child: SizedBox(
-              height: 3,
-              child: AnimatedBuilder(
-                animation: _controller,
-                builder: (BuildContext context, Widget? child) {
-                  return FractionallySizedBox(
-                    alignment: Alignment(-1 + (_controller.value * 2), 0),
-                    widthFactor: 0.28,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: p.accent.withValues(alpha: 0.72),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                    ),
-                  );
-                },
-              ),
+              style: TextStyle(color: p.muted, fontSize: 12.5, fontWeight: FontWeight.w500),
             ),
           ),
         ],

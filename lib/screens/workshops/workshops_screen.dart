@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/api_client.dart';
@@ -17,6 +18,8 @@ class WorkshopDirectoryItemsScreenState extends State<WorkshopsScreen> {
   List<WorkshopDirectoryItem> _workshops = const <WorkshopDirectoryItem>[];
   bool _loading = true;
   String? _error;
+  Position? _myPosition;
+  bool _locationBusy = false;
 
   @override
   void initState() {
@@ -47,10 +50,39 @@ class WorkshopDirectoryItemsScreenState extends State<WorkshopsScreen> {
     }
   }
 
+  Future<void> _findNearby() async {
+    if (_locationBusy) return;
+    setState(() { _locationBusy = true; });
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) throw const ApiException('فعّل خدمة GPS في الهاتف لعرض الورشات القريبة.');
+      LocationPermission permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
+      if (permission == LocationPermission.denied) throw const ApiException('لم يتم منح إذن الوصول إلى الموقع.');
+      if (permission == LocationPermission.deniedForever) throw const ApiException('إذن الموقع مرفوض نهائياً. فعّله من إعدادات التطبيق.');
+      final Position position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 25)),
+      );
+      if (mounted) setState(() { _myPosition = position; _locationBusy = false; });
+    } on ApiException catch (e) {
+      if (mounted) { setState(() { _locationBusy = false; }); ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message))); }
+    } catch (_) {
+      if (mounted) { setState(() { _locationBusy = false; }); ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذر تحديد موقعك. تحقق من GPS وحاول مجدداً.'))); }
+    }
+  }
   List<WorkshopDirectoryItem> get _filtered {
     final String q = _search.text.trim().toLowerCase();
-    if (q.isEmpty) return _workshops;
-    return _workshops.where((w) => '${w.name} ${w.city} ${w.specs.join(' ')}'.toLowerCase().contains(q)).toList();
+    final items = q.isEmpty ? _workshops.toList() : _workshops.where((w) => '${w.name} ${w.city} ${w.specs.join(' ')}'.toLowerCase().contains(q)).toList();
+    final origin = _myPosition;
+    if (origin != null) {
+      items.sort((a, b) {
+        final da = a.distanceFrom(origin);
+        final db = b.distanceFrom(origin);
+        if (da == null) return db == null ? 0 : 1;
+        if (db == null) return -1;
+        return da.compareTo(db);
+      });
+    }
+    return items;
   }
 
   Future<void> _openPhone(String phone) async {
@@ -102,6 +134,16 @@ class WorkshopDirectoryItemsScreenState extends State<WorkshopsScreen> {
                 children: <Widget>[
                   Text('اعثر على ورشة وتواصل معها مباشرة', style: TextStyle(color: p.muted, fontSize: 13)),
                   const SizedBox(height: 14),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: _locationBusy ? null : (_myPosition == null ? _findNearby : () => setState(() { _myPosition = null; })),
+                      icon: _locationBusy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : Icon(_myPosition == null ? Icons.my_location_rounded : Icons.location_disabled_outlined),
+                      label: Text(_locationBusy ? 'جارٍ تحديد موقعك...' : _myPosition == null ? 'اعرض الورشات الأقرب إليّ' : 'إلغاء ترتيب الأقرب'),
+                    ),
+                  ),
+                  if (_myPosition != null) Padding(padding: const EdgeInsets.only(top: 5), child: Text('تم ترتيب الورشات حسب المسافة من موقعك.', style: TextStyle(color: p.muted, fontSize: 11))),
+                  const SizedBox(height: 10),
                   TextField(
                     controller: _search,
                     onChanged: (_) => setState(() {}),
@@ -150,6 +192,7 @@ class WorkshopDirectoryItemsScreenState extends State<WorkshopsScreen> {
                                 itemBuilder: (context, index) => WorkshopDirectoryItemCard(
                                   workshop: shown[index],
                                   onDetails: () => _openDetails(shown[index]),
+                                  origin: _myPosition,
                                 ),
                               ),
               ),
@@ -166,6 +209,7 @@ class WorkshopDirectoryItem {
     required this.id, required this.name, required this.phone, required this.whatsappPhone, required this.avatarUrl,
     required this.city, required this.specs, required this.description, required this.area,
     required this.address, required this.workingHours, required this.photos,
+    required this.latitude, required this.longitude,
   });
 
   factory WorkshopDirectoryItem.fromJson(Map<String, dynamic> json) => WorkshopDirectoryItem(
@@ -181,6 +225,8 @@ class WorkshopDirectoryItem {
     area: json['area']?.toString() ?? '',
     address: json['address']?.toString() ?? '',
     workingHours: json['workingHours']?.toString() ?? '',
+    latitude: (json['latitude'] as num?)?.toDouble(),
+    longitude: (json['longitude'] as num?)?.toDouble(),
     photos: json['photos'] is List
         ? (json['photos'] as List).whereType<Map>().map((e) => e['url']?.toString() ?? '').where((e) => e.isNotEmpty).toList()
         : const <String>[],
@@ -198,13 +244,21 @@ class WorkshopDirectoryItem {
   final String address;
   final String workingHours;
   final List<String> photos;
+  final double? latitude;
+  final double? longitude;
+
+  double? distanceFrom(Position origin) {
+    if (latitude == null || longitude == null) return null;
+    return Geolocator.distanceBetween(origin.latitude, origin.longitude, latitude!, longitude!);
+  }
 }
 
 class WorkshopDirectoryItemCard extends StatelessWidget {
-  const WorkshopDirectoryItemCard({super.key, required this.workshop, required this.onDetails});
+  const WorkshopDirectoryItemCard({super.key, required this.workshop, required this.onDetails, this.origin});
 
   final WorkshopDirectoryItem workshop;
   final VoidCallback onDetails;
+  final Position? origin;
 
   @override
   Widget build(BuildContext context) {
@@ -240,6 +294,14 @@ class WorkshopDirectoryItemCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(color: p.text, fontSize: 14, fontWeight: FontWeight.w800),
                 ),
+                if (origin != null && workshop.distanceFrom(origin!) != null) ...<Widget>[
+                  const SizedBox(height: 3),
+                  Row(children: <Widget>[
+                    Icon(Icons.near_me_outlined, size: 13, color: p.primary),
+                    const SizedBox(width: 3),
+                    Text(_formatDistance(workshop.distanceFrom(origin!)!), style: TextStyle(color: p.primary, fontSize: 11, fontWeight: FontWeight.w700)),
+                  ]),
+                ],
                 if (workshop.city.isNotEmpty) ...<Widget>[
                   const SizedBox(height: 3),
                   Row(
@@ -276,6 +338,8 @@ class WorkshopDirectoryItemCard extends StatelessWidget {
     );
   }
 }
+
+String _formatDistance(double meters) => meters < 1000 ? '${meters.round()} متر' : '${(meters / 1000).toStringAsFixed(1)} كم';
 
 class WorkshopDetailsScreen extends StatelessWidget {
   const WorkshopDetailsScreen({

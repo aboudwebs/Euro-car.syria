@@ -209,7 +209,7 @@ class WorkshopDirectoryItem {
     required this.id, required this.name, required this.phone, required this.whatsappPhone, required this.avatarUrl,
     required this.city, required this.specs, required this.description, required this.area,
     required this.address, required this.workingHours, required this.photos,
-    required this.latitude, required this.longitude,
+    this.latitude, this.longitude,
   });
 
   factory WorkshopDirectoryItem.fromJson(Map<String, dynamic> json) => WorkshopDirectoryItem(

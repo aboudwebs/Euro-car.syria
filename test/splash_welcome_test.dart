@@ -48,7 +48,7 @@ FakeServer _signedInServer(Map<String, dynamic> account) {
 void main() {
   setUpAll(_loadAppFont);
 
-  testWidgets('animated splash renders full-bleed ClipRRect logo, horizontal E U R O letters, tagline, and transitions to redesigned welcome screen', (WidgetTester tester) async {
+  testWidgets('EuroSplashScreen renders 5s metallic CustomPainter logo, LTR EURO text, and transitions to redesigned welcome screen', (WidgetTester tester) async {
     _usePhoneScreen(tester);
     await tester.pumpWidget(
       EuroApp(
@@ -57,44 +57,35 @@ void main() {
       ),
     );
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 1400));
+    await tester.pump(const Duration(milliseconds: 3500));
 
-    expect(find.byType(AnimatedSplashScreen), findsOneWidget);
-    expect(find.text('قطع غيار سيارتك بمكان واحد'), findsOneWidget);
+    final Finder splashFinder = find.byType(EuroSplashScreen);
+    expect(splashFinder, findsOneWidget);
+    final EuroSplashScreen splashWidget = tester.widget<EuroSplashScreen>(splashFinder);
+    expect(splashWidget.duration, const Duration(seconds: 5));
 
-    // E U R O must be aligned horizontally left-to-right even in an Arabic RTL app.
-    final Offset eCenter = tester.getCenter(find.text('E'));
-    final Offset uCenter = tester.getCenter(find.text('U'));
-    final Offset rCenter = tester.getCenter(find.text('R'));
-    final Offset oCenter = tester.getCenter(find.text('O'));
-    expect(eCenter.dx, lessThan(uCenter.dx));
-    expect(uCenter.dx, lessThan(rCenter.dx));
-    expect(rCenter.dx, lessThan(oCenter.dx));
-    expect((eCenter.dy - uCenter.dy).abs(), lessThan(1));
-    expect((uCenter.dy - rCenter.dy).abs(), lessThan(1));
-    expect((rCenter.dy - oCenter.dy).abs(), lessThan(1));
-
-    // Official EURO icon clipped with ~20px ClipRRect, BoxFit.cover (no outer white padded box).
-    final Finder splashClip = find.descendant(
-      of: find.byType(AnimatedSplashScreen),
-      matching: find.byType(ClipRRect),
+    // Dark navy background (#040A18) + CustomPainter metallic logo + explicit LTR EURO text.
+    final Scaffold splashScaffold = tester.widget<Scaffold>(
+      find.descendant(of: splashFinder, matching: find.byType(Scaffold)),
     );
-    expect(splashClip, findsOneWidget);
-    final ClipRRect clipWidget = tester.widget<ClipRRect>(splashClip);
-    expect(clipWidget.borderRadius, BorderRadius.circular(20));
-    final Image splashImage = tester.widget<Image>(
-      find.descendant(of: splashClip, matching: find.byType(Image)),
+    expect(splashScaffold.backgroundColor, const Color(0xFF040A18));
+    expect(
+      find.descendant(of: splashFinder, matching: find.byType(CustomPaint)),
+      findsWidgets,
     );
-    expect(splashImage.fit, BoxFit.cover);
+    final Text euroText = tester.widget<Text>(
+      find.descendant(of: splashFinder, matching: find.text('EURO')),
+    );
+    expect(euroText.textDirection, TextDirection.ltr);
 
-    // Complete splash (~1.9s) and transitions.
-    await tester.pump(const Duration(milliseconds: 600));
+    // Complete 5s splash and cross-fade transition.
+    await tester.pump(const Duration(milliseconds: 1600));
     await tester.pumpAndSettle();
 
-    expect(find.byType(AnimatedSplashScreen), findsNothing);
+    expect(find.byType(EuroSplashScreen), findsNothing);
     expect(find.byType(UnifiedAuthScreen), findsOneWidget);
 
-    // Part 2 checks: no box-in-box white padding on welcome logo.
+    // Welcome screen checks: full-bleed ClipRRect logo, tightened spacing, 3 RTL role cards, guest CTA, footer.
     final Finder welcomeLogo = find.ancestor(
       of: find.byWidgetPredicate(
         (Widget w) => w is Image && w.image is AssetImage && (w.image as AssetImage).assetName == 'branding/icon_1024.png',
@@ -104,12 +95,10 @@ void main() {
     expect(welcomeLogo, findsOneWidget);
     expect(tester.widget<ClipRRect>(welcomeLogo).borderRadius, BorderRadius.circular(20));
 
-    // Tightened vertical spacing between header subtitle and selection card.
     final double subtitleBottom = tester.getBottomLeft(find.text('اختر نوع حسابك للمتابعة')).dy;
     final double cardTop = tester.getTopLeft(find.text('أهلاً بك في Euro Parts')).dy;
     expect(cardTop - subtitleBottom, lessThan(60));
 
-    // 3 RTL role cards with 1-line subtitles and RTL left chevron.
     expect(find.text('شركة / ورشة'), findsOneWidget);
     expect(find.text('أسعار الجملة، دفتر دين، وكاش باك خاص للورشات'), findsOneWidget);
     expect(find.text('مسوّق'), findsOneWidget);
@@ -117,14 +106,12 @@ void main() {
     expect(find.text('عميل'), findsOneWidget);
     expect(find.text('تصفح وشراء قطع الغيار الأصلية بسهولة'), findsOneWidget);
     expect(find.byIcon(Icons.chevron_left_rounded), findsNWidgets(3));
-
-    // Guest CTA and bottom-anchored footer.
     expect(find.text('متابعة كضيف — تصفح الكتالوج فقط'), findsOneWidget);
     expect(find.text('Euro Parts · قطع غيار السيارات الأوروبية'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('signed-in cold launch preloads Home data during splash and never replays splash on tab switches or resume', (WidgetTester tester) async {
+  testWidgets('signed-in cold launch preloads Home data during 5s EuroSplashScreen and never replays splash on tab switches or resume', (WidgetTester tester) async {
     _usePhoneScreen(tester);
     final Map<String, dynamic> account = workshopJson();
     final FakeServer server = _signedInServer(account);
@@ -136,16 +123,16 @@ void main() {
 
     await tester.pumpWidget(EuroApp(store: store, httpClient: server.client));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 1200));
+    await tester.pump(const Duration(milliseconds: 2500));
 
-    // Splash runs in Dark Mode while background preload runs.
-    expect(find.byType(AnimatedSplashScreen), findsOneWidget);
+    // Splash runs while background preload runs.
+    expect(find.byType(EuroSplashScreen), findsOneWidget);
     expect(server.requestsTo('GET', '/api/parts'), hasLength(1));
 
-    await tester.pump(const Duration(milliseconds: 800));
+    await tester.pump(const Duration(milliseconds: 2600));
     await tester.pumpAndSettle();
 
-    expect(find.byType(AnimatedSplashScreen), findsNothing);
+    expect(find.byType(EuroSplashScreen), findsNothing);
     expect(find.byType(HomeScreen), findsOneWidget);
 
     // Switching tabs must never replay splash.
@@ -153,7 +140,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('الرئيسية').last);
     await tester.pumpAndSettle();
-    expect(find.byType(AnimatedSplashScreen), findsNothing);
+    expect(find.byType(EuroSplashScreen), findsNothing);
 
     // Returning from background must never replay splash.
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
@@ -164,7 +151,7 @@ void main() {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.byType(AnimatedSplashScreen), findsNothing);
+    expect(find.byType(EuroSplashScreen), findsNothing);
 
     // Switching language rebuilds MaterialApp via displayVersion; splash must still not replay.
     await tester.tap(find.byIcon(Icons.how_to_reg_outlined));
@@ -173,7 +160,7 @@ void main() {
     await tester.ensureVisible(find.text('English'));
     await tester.tap(find.text('English'));
     await tester.pumpAndSettle();
-    expect(find.byType(AnimatedSplashScreen), findsNothing);
+    expect(find.byType(EuroSplashScreen), findsNothing);
 
     await tester.pumpWidget(const SizedBox.shrink());
   });

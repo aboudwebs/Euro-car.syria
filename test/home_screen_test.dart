@@ -126,23 +126,31 @@ void main() {
     expect(find.textContaining('ورشة النور'), findsOneWidget);
 
     // 2. Hero search card tabs and search button.
-    expect(find.text('اسم/رقم القطعة'), findsOneWidget);
+    expect(find.text('اسم القطعة'), findsOneWidget);
     expect(find.text('رقم الشاسيه'), findsOneWidget);
     expect(find.text('الموديل'), findsOneWidget);
     expect(find.text('بحث'), findsOneWidget);
 
-    // Switching tabs updates placeholder dynamically.
+    // First tab shows clear placeholder without truncation.
+    final TextField partSearchField = tester.widget<TextField>(find.byType(TextField).first);
+    expect(partSearchField.decoration?.hintText, 'اسم القطعة أو رقم القطعة');
+
+    // Switching tabs updates placeholder / pickers dynamically.
     await tester.tap(find.text('رقم الشاسيه'));
     await _settle(tester);
     expect(find.text('أدخل رقم الشاصيه (VIN) المكون من 17 خانة'), findsOneWidget);
 
     await tester.tap(find.text('الموديل'));
     await _settle(tester);
-    final TextField searchField = tester.widget<TextField>(find.byType(TextField).first);
-    expect(searchField.decoration?.hintText, 'أدخل موديل السيارة أو السنة (مثال: E350, 2020)...');
+    expect(find.text('الماركة'), findsOneWidget);
+    expect(find.text('الفئة'), findsOneWidget);
+    expect(find.text('سنة الصنع'), findsOneWidget);
+    expect(find.text('بحث عن المركبة'), findsOneWidget);
 
-    // 3. Brand intro banner.
+    // 3. 3-card swipeable hero carousel with EURO card background.
+    expect(find.byType(PageView), findsOneWidget);
     expect(find.text('تصفح الكتالوج'), findsOneWidget);
+    expect(find.textContaining('توصيل مجاني لجميع المحافظات السورية'), findsOneWidget);
 
     // 4. 3x2 Brands grid (6 official logo images).
     expect(find.text('الماركات المتوفرة'), findsOneWidget);
@@ -359,6 +367,84 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
 
     expect(find.text('أهلاً بك في Euro Parts'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('model tab linked pickers support search, manual entry, brand reset, and 3-card carousel swiping', (WidgetTester tester) async {
+    _usePhoneScreen(tester);
+    final Map<String, dynamic> account = workshopJson();
+    final FakeServer server = _signedInServer(account);
+    final MemoryStore store = MemoryStore(<String, String>{tokenKey: 'tok-1', userKey: jsonEncode(account)});
+    await tester.pumpWidget(EuroApp(store: store, httpClient: server.client));
+    await _settle(tester);
+
+    // Swipe carousel to Card 2 (VIN Guide) and Card 3 (Marketer 2% sales commission).
+    final Finder pageView = find.byType(PageView);
+    await tester.drag(pageView, const Offset(350, 0));
+    await _settle(tester);
+    expect(find.text('دليل رقم الشاصي (VIN)'), findsOneWidget);
+    expect(find.text('مسح أو إدخال الشاصي'), findsOneWidget);
+
+    await tester.drag(pageView, const Offset(350, 0));
+    await _settle(tester);
+    expect(find.text('عمولة 2% على كل عملية مبيع'), findsOneWidget);
+    expect(find.text('اطلب قطعة خاصة'), findsOneWidget);
+
+    // Switch to Model tab and test linked pickers + brand reset + manual entry.
+    await tester.tap(find.text('الموديل'));
+    await _settle(tester);
+
+    // Pick Brand: BMW
+    await tester.tap(find.text('اختر الماركة...'));
+    await _settle(tester);
+    await tester.tap(find.text('BMW').last);
+    await _settle(tester);
+    expect(find.text('BMW'), findsWidgets);
+
+    // Pick Model: X5
+    await tester.tap(find.text('اختر الفئة أو الموديل...'));
+    await _settle(tester);
+    await tester.enterText(find.byType(TextField).last, 'X5');
+    await _settle(tester);
+    await tester.tap(find.text('X5').last);
+    await _settle(tester);
+    expect(find.text('X5'), findsOneWidget);
+
+    // Change Brand to Volkswagen -> should reset X5 back to placeholder.
+    await tester.tap(find.text('الماركة'));
+    await _settle(tester);
+    await tester.tap(find.text('Volkswagen').last);
+    await _settle(tester);
+    expect(find.text('X5'), findsNothing);
+    expect(find.text('اختر الفئة أو الموديل...'), findsOneWidget);
+
+    // Pick Model: Golf
+    await tester.tap(find.text('اختر الفئة أو الموديل...'));
+    await _settle(tester);
+    await tester.tap(find.text('Golf').last);
+    await _settle(tester);
+
+    // Manual entry in Year picker: 2020
+    await tester.tap(find.text('اختر سنة الصنع...'));
+    await _settle(tester);
+    await tester.enterText(find.byType(TextField).last, '2020');
+    await _settle(tester);
+    await tester.tap(find.text('2020').last);
+    await _settle(tester);
+
+    // Submit vehicle search -> CatalogScreen filtered to Volkswagen Golf 2020.
+    await tester.tap(find.text('بحث عن المركبة'));
+    await _settle(tester);
+    expect(find.byType(CatalogScreen), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(CatalogScreen), matching: find.text('شمعات إشعال')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: find.byType(CatalogScreen), matching: find.text('فلتر زيت')),
+      findsNothing,
+    );
+
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

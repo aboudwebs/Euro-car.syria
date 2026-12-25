@@ -154,9 +154,9 @@ class _Gate extends StatelessWidget {
     final AppState state = AppScope.of(context);
     final Widget child;
     if (showSplash || state.status == SessionStatus.restoring) {
-      child = AnimatedSplashScreen(
+      child = EuroSplashScreen(
         key: const ValueKey<String>('splash'),
-        onCompleted: onSplashComplete,
+        onFinished: onSplashComplete,
       );
     } else if (state.status == SessionStatus.signedOut) {
       child = AuthFlow(

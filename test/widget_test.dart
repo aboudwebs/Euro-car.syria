@@ -43,7 +43,7 @@ Future<void> settle(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 450));
 }
 
-/// Pumps the app through the 1.9s cold-launch animated splash and its cross-fade transition.
+/// Pumps the app through the 5s cold-launch EuroSplashScreen and its cross-fade transition.
 Future<void> launchApp(
   WidgetTester tester, {
   required SessionStore store,
@@ -51,7 +51,7 @@ Future<void> launchApp(
 }) async {
   await tester.pumpWidget(EuroApp(store: store, httpClient: httpClient));
   await tester.pump();
-  await tester.pump(const Duration(milliseconds: 2000));
+  await tester.pump(const Duration(milliseconds: 5000));
   await tester.pump(const Duration(milliseconds: 700));
 }
 
@@ -117,15 +117,11 @@ void main() {
       usePhoneScreen(tester);
       await tester.pumpWidget(EuroApp(store: MemoryStore(<String, String>{'euro_intro_seen_v1': '1'}), httpClient: FakeServer().client));
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 3500));
+
+      expect(find.text('EURO'), findsOneWidget);
+
       await tester.pump(const Duration(milliseconds: 1500));
-
-      expect(find.text('E'), findsOneWidget);
-      expect(find.text('U'), findsOneWidget);
-      expect(find.text('R'), findsOneWidget);
-      expect(find.text('O'), findsOneWidget);
-      expect(find.text('قطع غيار سيارتك بمكان واحد'), findsOneWidget);
-
-      await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 700));
 
       expect(find.text('أهلاً بك في Euro Parts'), findsOneWidget);

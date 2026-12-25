@@ -42,6 +42,9 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final TextEditingController _search = TextEditingController();
   HeroSearchTab _searchTab = HeroSearchTab.part;
+  String _selectedBrand = '';
+  String _selectedModel = '';
+  String _selectedYear = '';
 
   @override
   void dispose() {
@@ -50,15 +53,90 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   String get _searchHint => switch (_searchTab) {
-    HeroSearchTab.part => 'ابحث باسم القطعة أو رقمها (OEM)...',
+    HeroSearchTab.part => 'اسم القطعة أو رقم القطعة',
     HeroSearchTab.vin => 'أدخل رقم الشاصيه (VIN) المكون من 17 خانة',
-    HeroSearchTab.model => 'أدخل موديل السيارة أو السنة (مثال: E350, 2020)...',
+    HeroSearchTab.model => 'اختر بيانات المركبة للبحث',
   };
 
   void _runSearch([String? overrideQuery]) {
     FocusManager.instance.primaryFocus?.unfocus();
+    if (_searchTab == HeroSearchTab.model && overrideQuery == null) {
+      _runVehicleSearch();
+      return;
+    }
     final String query = (overrideQuery ?? _search.text).trim();
     openCatalogScreen(context, query: query);
+  }
+
+  void _runVehicleSearch() {
+    final String brand = _selectedBrand.trim();
+    final String model = _selectedModel.trim();
+    final String year = _selectedYear.trim();
+    final bool isKnownBrand = homeBrands.any((BrandShowcaseItem b) => b.name == brand);
+    final List<String> queryParts = <String>[
+      if (!isKnownBrand && brand.isNotEmpty) brand,
+      if (model.isNotEmpty) model,
+      if (year.isNotEmpty) year,
+    ];
+    openCatalogScreen(
+      context,
+      brand: isKnownBrand ? brand : '',
+      query: queryParts.join(' '),
+    );
+  }
+
+  Future<void> _pickBrand() async {
+    final String? chosen = await _showSearchablePickerSheet(
+      context: context,
+      title: 'اختر الماركة',
+      hint: 'ابحث أو اكتب اسم الماركة...',
+      options: homeBrands.map((BrandShowcaseItem b) => b.name).toList(growable: false),
+      currentValue: _selectedBrand,
+    );
+    if (chosen == null || !mounted) return;
+    setState(() {
+      if (chosen != _selectedBrand) {
+        _selectedBrand = chosen;
+        _selectedModel = '';
+        final List<String> validYears = vehicleYearsForSelection(_selectedBrand, _selectedModel);
+        if (_selectedYear.isNotEmpty && !validYears.contains(_selectedYear)) {
+          _selectedYear = '';
+        }
+      }
+    });
+  }
+
+  Future<void> _pickModel() async {
+    final List<String> models = vehicleModelsForBrand(_selectedBrand);
+    final String? chosen = await _showSearchablePickerSheet(
+      context: context,
+      title: 'اختر الفئة / الموديل',
+      hint: 'ابحث أو اكتب الفئة يدوياً...',
+      options: models,
+      currentValue: _selectedModel,
+    );
+    if (chosen == null || !mounted) return;
+    setState(() {
+      _selectedModel = chosen;
+      final List<String> validYears = vehicleYearsForSelection(_selectedBrand, _selectedModel);
+      if (_selectedYear.isNotEmpty && !validYears.contains(_selectedYear)) {
+        _selectedYear = '';
+      }
+    });
+  }
+
+  Future<void> _pickYear() async {
+    final List<String> years = vehicleYearsForSelection(_selectedBrand, _selectedModel);
+    final String? chosen = await _showSearchablePickerSheet(
+      context: context,
+      title: 'اختر سنة الصنع',
+      hint: 'ابحث أو اكتب السنة (مثال: 2020)...',
+      options: years,
+      currentValue: _selectedYear,
+      keyboardType: TextInputType.number,
+    );
+    if (chosen == null || !mounted) return;
+    setState(() => _selectedYear = chosen);
   }
 
   Future<void> _scanVin() async {
@@ -125,6 +203,14 @@ class _HomeScreenState extends State<HomeScreen> {
     return prioritized.take(4).toList();
   }
 
+  void _openSpecialRequestOrLogin(AppState state) {
+    if (state.isGuest) {
+      state.exitGuestSession();
+    } else {
+      openSpecialRequest(context);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final Palette p = Palette.of(context);
@@ -158,6 +244,9 @@ class _HomeScreenState extends State<HomeScreen> {
             controller: _search,
             activeTab: _searchTab,
             hint: _searchHint,
+            selectedBrand: _selectedBrand,
+            selectedModel: _selectedModel,
+            selectedYear: _selectedYear,
             onTabChanged: (HeroSearchTab tab) => setState(() => _searchTab = tab),
             onChanged: (_) => setState(() {}),
             onClear: () {
@@ -165,11 +254,19 @@ class _HomeScreenState extends State<HomeScreen> {
               setState(() {});
             },
             onScan: _scanVin,
+            onPickBrand: _pickBrand,
+            onPickModel: _pickModel,
+            onPickYear: _pickYear,
             onSubmit: () => _runSearch(),
           ),
           const SizedBox(height: 16),
-          _BrandIntroBanner(
-            onExplore: () => openCatalogScreen(context),
+          _HeroCarouselBanner(
+            onExploreCatalog: () => openCatalogScreen(context),
+            onVinGuideAction: () {
+              setState(() => _searchTab = HeroSearchTab.vin);
+              _scanVin();
+            },
+            onBenefitsAction: () => _openSpecialRequestOrLogin(state),
           ),
           const SizedBox(height: 22),
           const _SectionHeading(title: 'الماركات المتوفرة'),
@@ -201,13 +298,7 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(height: 22),
           _BottomActionCards(
             isGuest: state.isGuest,
-            onSpecialRequest: () {
-              if (state.isGuest) {
-                state.exitGuestSession();
-              } else {
-                openSpecialRequest(context);
-              }
-            },
+            onSpecialRequest: () => _openSpecialRequestOrLogin(state),
             onUserGuide: () => _showUserGuideSheet(context),
           ),
         ],
@@ -279,25 +370,38 @@ class _HeroSearchCard extends StatelessWidget {
     required this.controller,
     required this.activeTab,
     required this.hint,
+    required this.selectedBrand,
+    required this.selectedModel,
+    required this.selectedYear,
     required this.onTabChanged,
     required this.onChanged,
     required this.onClear,
     required this.onScan,
+    required this.onPickBrand,
+    required this.onPickModel,
+    required this.onPickYear,
     required this.onSubmit,
   });
 
   final TextEditingController controller;
   final HeroSearchTab activeTab;
   final String hint;
+  final String selectedBrand;
+  final String selectedModel;
+  final String selectedYear;
   final ValueChanged<HeroSearchTab> onTabChanged;
   final ValueChanged<String> onChanged;
   final VoidCallback onClear;
   final VoidCallback onScan;
+  final VoidCallback onPickBrand;
+  final VoidCallback onPickModel;
+  final VoidCallback onPickYear;
   final VoidCallback onSubmit;
 
   @override
   Widget build(BuildContext context) {
     final Palette p = Palette.of(context);
+    final bool modelMode = activeTab == HeroSearchTab.model;
     return Panel(
       radius: 22,
       padding: const EdgeInsets.all(14),
@@ -315,7 +419,7 @@ class _HeroSearchCard extends StatelessWidget {
               child: Row(
                 children: <Widget>[
                   _HeroTabChip(
-                    label: 'اسم/رقم القطعة',
+                    label: 'اسم القطعة',
                     selected: activeTab == HeroSearchTab.part,
                     onTap: () => onTabChanged(HeroSearchTab.part),
                   ),
@@ -336,61 +440,86 @@ class _HeroSearchCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: FieldShell(
-                  radius: 14,
-                  child: TextField(
-                    controller: controller,
-                    onChanged: onChanged,
-                    onSubmitted: (_) => onSubmit(),
-                    textInputAction: TextInputAction.search,
-                    style: TextStyle(color: p.text, fontSize: 14.5),
-                    cursorColor: p.accent,
-                    decoration: InputDecoration(
-                      hintText: tr(hint),
-                      hintStyle: TextStyle(color: p.placeholder, fontSize: 13.5),
-                      prefixIcon: Icon(Icons.search_rounded, color: p.placeholder, size: 20),
-                      suffixIcon: controller.text.isEmpty
-                          ? null
-                          : IconButton(
-                              onPressed: onClear,
-                              tooltip: tr('مسح البحث'),
-                              icon: Icon(Icons.close_rounded, color: p.muted, size: 19),
-                            ),
-                      isDense: true,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
-                      border: InputBorder.none,
-                      enabledBorder: InputBorder.none,
-                      focusedBorder: InputBorder.none,
-                      disabledBorder: InputBorder.none,
+          if (modelMode) ...<Widget>[
+            _VehiclePickerField(
+              label: 'الماركة',
+              placeholder: 'اختر الماركة...',
+              value: selectedBrand,
+              icon: Icons.directions_car_outlined,
+              onTap: onPickBrand,
+            ),
+            const SizedBox(height: 8),
+            _VehiclePickerField(
+              label: 'الفئة',
+              placeholder: 'اختر الفئة أو الموديل...',
+              value: selectedModel,
+              icon: Icons.category_outlined,
+              onTap: onPickModel,
+            ),
+            const SizedBox(height: 8),
+            _VehiclePickerField(
+              label: 'سنة الصنع',
+              placeholder: 'اختر سنة الصنع...',
+              value: selectedYear,
+              icon: Icons.calendar_today_outlined,
+              onTap: onPickYear,
+            ),
+          ] else
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: FieldShell(
+                    radius: 14,
+                    child: TextField(
+                      controller: controller,
+                      onChanged: onChanged,
+                      onSubmitted: (_) => onSubmit(),
+                      textInputAction: TextInputAction.search,
+                      style: TextStyle(color: p.text, fontSize: 14.5),
+                      cursorColor: p.accent,
+                      decoration: InputDecoration(
+                        hintText: tr(hint),
+                        hintStyle: TextStyle(color: p.placeholder, fontSize: 13.5),
+                        prefixIcon: Icon(Icons.search_rounded, color: p.placeholder, size: 20),
+                        suffixIcon: controller.text.isEmpty
+                            ? null
+                            : IconButton(
+                                onPressed: onClear,
+                                tooltip: tr('مسح البحث'),
+                                icon: Icon(Icons.close_rounded, color: p.muted, size: 19),
+                              ),
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        disabledBorder: InputBorder.none,
+                      ),
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Tooltip(
-                message: tr('مسح رقم الشاصي بالكاميرا'),
-                child: Material(
-                  color: p.accent.withValues(alpha: p.isDark ? 0.18 : 0.10),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    side: BorderSide(color: p.accent.withValues(alpha: 0.30)),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    onTap: onScan,
-                    child: SizedBox(
-                      width: 48,
-                      height: 48,
-                      child: Icon(Icons.document_scanner_outlined, color: p.primary, size: 22),
+                const SizedBox(width: 8),
+                Tooltip(
+                  message: tr('مسح رقم الشاصي بالكاميرا'),
+                  child: Material(
+                    color: p.accent.withValues(alpha: p.isDark ? 0.18 : 0.10),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      side: BorderSide(color: p.accent.withValues(alpha: 0.30)),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: onScan,
+                      child: SizedBox(
+                        width: 48,
+                        height: 48,
+                        child: Icon(Icons.document_scanner_outlined, color: p.primary, size: 22),
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
           const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
@@ -409,10 +538,319 @@ class _HeroSearchCard extends StatelessWidget {
                 ),
               ),
               icon: const Icon(Icons.search_rounded, size: 20),
-              label: const Text('بحث'),
+              label: Text(modelMode ? 'بحث عن المركبة' : 'بحث'),
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _VehiclePickerField extends StatelessWidget {
+  const _VehiclePickerField({
+    required this.label,
+    required this.placeholder,
+    required this.value,
+    required this.icon,
+    required this.onTap,
+  });
+
+  final String label;
+  final String placeholder;
+  final String value;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final Palette p = Palette.of(context);
+    final bool hasValue = value.trim().isNotEmpty;
+    return Material(
+      color: p.fieldBg,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: hasValue ? p.accent.withValues(alpha: 0.45) : p.fieldLine),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+          child: Row(
+            children: <Widget>[
+              Icon(icon, size: 19, color: hasValue ? p.primary : p.placeholder),
+              const SizedBox(width: 10),
+              Text(
+                label,
+                style: TextStyle(
+                  color: p.muted,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  hasValue ? value : placeholder,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.end,
+                  style: TextStyle(
+                    color: hasValue ? p.text : p.placeholder,
+                    fontSize: 13.5,
+                    fontWeight: hasValue ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 4),
+              Icon(Icons.keyboard_arrow_down_rounded, size: 20, color: p.muted),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+Future<String?> _showSearchablePickerSheet({
+  required BuildContext context,
+  required String title,
+  required String hint,
+  required List<String> options,
+  required String currentValue,
+  TextInputType keyboardType = TextInputType.text,
+}) {
+  return showModalBottomSheet<String>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: Colors.transparent,
+    builder: (BuildContext sheetContext) {
+      return _SearchablePickerSheet(
+        title: title,
+        hint: hint,
+        options: options,
+        currentValue: currentValue,
+        keyboardType: keyboardType,
+      );
+    },
+  );
+}
+
+class _SearchablePickerSheet extends StatefulWidget {
+  const _SearchablePickerSheet({
+    required this.title,
+    required this.hint,
+    required this.options,
+    required this.currentValue,
+    required this.keyboardType,
+  });
+
+  final String title;
+  final String hint;
+  final List<String> options;
+  final String currentValue;
+  final TextInputType keyboardType;
+
+  @override
+  State<_SearchablePickerSheet> createState() => _SearchablePickerSheetState();
+}
+
+class _SearchablePickerSheetState extends State<_SearchablePickerSheet> {
+  final TextEditingController _filter = TextEditingController();
+
+  @override
+  void dispose() {
+    _filter.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final Palette p = Palette.of(context);
+    final String query = _filter.text.trim();
+    final String lower = query.toLowerCase();
+    final List<String> filtered = query.isEmpty
+        ? widget.options
+        : widget.options
+            .where((String item) => item.toLowerCase().contains(lower))
+            .toList(growable: false);
+    final bool hasExactMatch = widget.options.any((String item) => item.toLowerCase() == lower);
+    final double maxSheetHeight = MediaQuery.sizeOf(context).height * 0.72;
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: maxSheetHeight),
+        child: Material(
+          color: p.panel,
+          shape: RoundedRectangleBorder(
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            side: BorderSide(color: p.line),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+            const SizedBox(height: 10),
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: p.muted.withValues(alpha: 0.35),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
+                      widget.title,
+                      style: TextStyle(
+                        color: p.text,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  if (widget.currentValue.isNotEmpty)
+                    TextButton(
+                      onPressed: () => Navigator.of(context).pop(''),
+                      child: Text(
+                        'مسح',
+                        style: TextStyle(color: p.errText, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  IconButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: Icon(Icons.close_rounded, color: p.muted),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+              child: FieldShell(
+                radius: 14,
+                child: TextField(
+                  controller: _filter,
+                  autofocus: false,
+                  keyboardType: widget.keyboardType,
+                  textInputAction: TextInputAction.done,
+                  onChanged: (_) => setState(() {}),
+                  onSubmitted: (String value) {
+                    final String clean = value.trim();
+                    if (clean.isNotEmpty) {
+                      Navigator.of(context).pop(clean);
+                    }
+                  },
+                  style: TextStyle(color: p.text, fontSize: 14),
+                  cursorColor: p.accent,
+                  decoration: InputDecoration(
+                    hintText: tr(widget.hint),
+                    hintStyle: TextStyle(color: p.placeholder, fontSize: 13.5),
+                    prefixIcon: Icon(Icons.search_rounded, color: p.placeholder, size: 20),
+                    suffixIcon: query.isEmpty
+                        ? null
+                        : IconButton(
+                            onPressed: () {
+                              _filter.clear();
+                              setState(() {});
+                            },
+                            icon: Icon(Icons.close_rounded, color: p.muted, size: 18),
+                          ),
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                  ),
+                ),
+              ),
+            ),
+            if (query.isNotEmpty && !hasExactMatch)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Material(
+                  color: p.accent.withValues(alpha: 0.12),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: BorderSide(color: p.accent.withValues(alpha: 0.35)),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => Navigator.of(context).pop(query),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                      child: Row(
+                        children: <Widget>[
+                          Icon(Icons.edit_note_rounded, color: p.primary, size: 20),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'استخدام: $query',
+                              style: TextStyle(
+                                color: p.primary,
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          Icon(Icons.check_rounded, color: p.primary, size: 18),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            Flexible(
+              child: filtered.isEmpty
+                  ? Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        query.isEmpty
+                            ? 'لا توجد خيارات محددة، يمكنك الكتابة يدوياً أعلاه.'
+                            : 'لا توجد نتائج مطابقة، اضغط على «استخدام» أعلاه لاعتماد إدخالك.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: p.muted, fontSize: 13.5),
+                      ),
+                    )
+                  : ListView.separated(
+                      shrinkWrap: true,
+                      padding: const EdgeInsets.fromLTRB(16, 2, 16, 18),
+                      itemCount: filtered.length,
+                      separatorBuilder: (_, __) => Divider(height: 1, color: p.line.withValues(alpha: 0.6)),
+                      itemBuilder: (BuildContext context, int index) {
+                        final String option = filtered[index];
+                        final bool selected = option == widget.currentValue;
+                        return ListTile(
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          title: Text(
+                            option,
+                            style: TextStyle(
+                              color: selected ? p.primary : p.text,
+                              fontSize: 14.5,
+                              fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                            ),
+                          ),
+                          trailing: selected
+                              ? Icon(Icons.check_circle_rounded, color: p.primary, size: 20)
+                              : null,
+                          onTap: () => Navigator.of(context).pop(option),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+        ),
       ),
     );
   }
@@ -473,119 +911,247 @@ class _HeroTabChip extends StatelessWidget {
   }
 }
 
-class _BrandIntroBanner extends StatelessWidget {
-  const _BrandIntroBanner({required this.onExplore});
+class _HeroCarouselBanner extends StatefulWidget {
+  const _HeroCarouselBanner({
+    required this.onExploreCatalog,
+    required this.onVinGuideAction,
+    required this.onBenefitsAction,
+  });
 
-  final VoidCallback onExplore;
+  final VoidCallback onExploreCatalog;
+  final VoidCallback onVinGuideAction;
+  final VoidCallback onBenefitsAction;
+
+  @override
+  State<_HeroCarouselBanner> createState() => _HeroCarouselBannerState();
+}
+
+class _HeroCarouselBannerState extends State<_HeroCarouselBanner> {
+  late final PageController _pageController = PageController(viewportFraction: 0.94);
+  int _currentPage = 0;
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: AlignmentDirectional.topStart,
-          end: AlignmentDirectional.bottomEnd,
-          colors: <Color>[
-            Color(0xFF0A1D3B),
-            Color(0xFF0E4494),
-            Color(0xFF007AFF),
-          ],
+    final Palette p = Palette.of(context);
+    final List<_HeroBannerSlide> slides = <_HeroBannerSlide>[
+      _HeroBannerSlide(
+        badge: 'اليورو لقطع الغيار',
+        badgeIcon: Icons.verified_rounded,
+        title: 'قطع غيار أصلية ومستعملة مكفولة',
+        subtitle: 'جودة أوروبية معتمدة للسيارات الحديثة مع توصيل مجاني لجميع المحافظات السورية.',
+        ctaLabel: 'تصفح الكتالوج',
+        ctaIcon: Icons.storefront_rounded,
+        onTap: widget.onExploreCatalog,
+      ),
+      _HeroBannerSlide(
+        badge: 'دليل رقم الشاصي (VIN)',
+        badgeIcon: Icons.qr_code_scanner_rounded,
+        title: 'ابحث برقم الشاصي لضمان توافق 100%',
+        subtitle: 'رقم الشاصي المكوّن من 17 خانة يطابق القطعة الصحيحة لسيارتك بدقة تامة دون أخطاء.',
+        ctaLabel: 'مسح أو إدخال الشاصي',
+        ctaIcon: Icons.document_scanner_outlined,
+        onTap: widget.onVinGuideAction,
+      ),
+      _HeroBannerSlide(
+        badge: 'مزايا المسوّقين والورشات',
+        badgeIcon: Icons.workspace_premium_rounded,
+        title: 'عمولة 2% على كل عملية مبيع',
+        subtitle: 'اعمل كمسوّق معتمد بعمولة 2% على المبيعات، مع كاش باك للورشات يصل إلى 15% وخدمة طلب القطع الخاصة.',
+        ctaLabel: 'اطلب قطعة خاصة',
+        ctaIcon: Icons.add_circle_outline_rounded,
+        onTap: widget.onBenefitsAction,
+      ),
+    ];
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        SizedBox(
+          height: 204,
+          child: PageView.builder(
+            controller: _pageController,
+            padEnds: false,
+            itemCount: slides.length,
+            onPageChanged: (int index) => setState(() => _currentPage = index),
+            itemBuilder: (BuildContext context, int index) {
+              final bool isLast = index == slides.length - 1;
+              return Padding(
+                padding: EdgeInsetsDirectional.only(end: isLast ? 0 : 10),
+                child: _HeroCarouselCard(slide: slides[index]),
+              );
+            },
+          ),
         ),
+        const SizedBox(height: 10),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: List<Widget>.generate(slides.length, (int index) {
+            final bool active = index == _currentPage;
+            return AnimatedContainer(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOut,
+              margin: const EdgeInsets.symmetric(horizontal: 4),
+              width: active ? 22 : 7,
+              height: 7,
+              decoration: BoxDecoration(
+                color: active ? p.accent : p.muted.withValues(alpha: 0.35),
+                borderRadius: BorderRadius.circular(10),
+              ),
+            );
+          }),
+        ),
+      ],
+    );
+  }
+}
+
+class _HeroBannerSlide {
+  const _HeroBannerSlide({
+    required this.badge,
+    required this.badgeIcon,
+    required this.title,
+    required this.subtitle,
+    required this.ctaLabel,
+    required this.ctaIcon,
+    required this.onTap,
+  });
+
+  final String badge;
+  final IconData badgeIcon;
+  final String title;
+  final String subtitle;
+  final String ctaLabel;
+  final IconData ctaIcon;
+  final VoidCallback onTap;
+}
+
+class _HeroCarouselCard extends StatelessWidget {
+  const _HeroCarouselCard({required this.slide});
+
+  final _HeroBannerSlide slide;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(22),
         boxShadow: const <BoxShadow>[
           BoxShadow(
-            color: Color(0x38007AFF),
-            blurRadius: 20,
-            offset: Offset(0, 8),
+            color: Color(0x30007AFF),
+            blurRadius: 18,
+            offset: Offset(0, 7),
           ),
         ],
       ),
-      clipBehavior: Clip.antiAlias,
-      child: Stack(
-        children: <Widget>[
-          PositionedDirectional(
-            end: -18,
-            bottom: -22,
-            child: Icon(
-              Icons.directions_car_filled_rounded,
-              size: 132,
-              color: Colors.white.withValues(alpha: 0.08),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(22),
+        child: Stack(
+          fit: StackFit.expand,
+          children: <Widget>[
+            Image.asset(
+              'assets/images/hero_euro_card.png',
+              fit: BoxFit.cover,
+              filterQuality: FilterQuality.high,
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Row(
-                  children: <Widget>[
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          Icon(Icons.verified_rounded, color: Colors.white, size: 14),
-                          SizedBox(width: 5),
-                          Text(
-                            'اليورو لقطع الغيار',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: AlignmentDirectional.topStart,
+                  end: AlignmentDirectional.bottomEnd,
+                  colors: <Color>[
+                    Color(0x55041024),
+                    Color(0x28061B3A),
                   ],
                 ),
-                const SizedBox(height: 10),
-                const Text(
-                  'قطع غيار أصلية ومستعملة مكفولة',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    height: 1.3,
-                  ),
-                ),
-                const SizedBox(height: 5),
-                Text(
-                  'جودة أوروبية معتمدة للسيارات الحديثة مع توصيل سريع وموثوق إلى جميع المحافظات السورية.',
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.88),
-                    fontSize: 13,
-                    height: 1.5,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                FilledButton.icon(
-                  onPressed: onExplore,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: const Color(0xFF0A4DA2),
-                    elevation: 0,
-                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-                    minimumSize: const Size(0, 40),
-                    shape: const StadiumBorder(),
-                    textStyle: const TextStyle(
-                      fontFamily: appFont,
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  icon: const Icon(Icons.storefront_rounded, size: 18),
-                  label: const Text('تصفح الكتالوج'),
-                ),
-              ],
+              ),
             ),
-          ),
-        ],
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: <Widget>[
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: Colors.white.withValues(alpha: 0.24)),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            Icon(slide.badgeIcon, color: Colors.white, size: 13.5),
+                            const SizedBox(width: 5),
+                            Text(
+                              slide.badge,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        slide.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 16.5,
+                          fontWeight: FontWeight.w800,
+                          height: 1.25,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        slide.subtitle,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.90),
+                          fontSize: 12.2,
+                          height: 1.4,
+                        ),
+                      ),
+                    ],
+                  ),
+                  FilledButton.icon(
+                    onPressed: slide.onTap,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: const Color(0xFF0A4DA2),
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      minimumSize: const Size(0, 38),
+                      shape: const StadiumBorder(),
+                      textStyle: const TextStyle(
+                        fontFamily: appFont,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    icon: Icon(slide.ctaIcon, size: 17),
+                    label: Text(slide.ctaLabel),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

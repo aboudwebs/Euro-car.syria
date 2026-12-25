@@ -1,318 +1,308 @@
-import 'dart:async';
+import 'dart:ui';
 
-import 'package:flutter/material.dart' hide Text;
+import 'package:flutter/material.dart';
 
-import '../../state/app_state.dart';
-import '../../theme/palette.dart';
-import '../../widgets/tx.dart';
+class EuroSplashScreen extends StatefulWidget {
+  final VoidCallback onFinished;
+  final Duration duration;
 
-/// Pure-code luxury animated splash screen played once on cold app launch (~1.9s).
-class AnimatedSplashScreen extends StatefulWidget {
-  const AnimatedSplashScreen({super.key, required this.onCompleted});
-
-  final VoidCallback onCompleted;
+  const EuroSplashScreen({
+    super.key,
+    required this.onFinished,
+    this.duration = const Duration(seconds: 5),
+  });
 
   @override
-  State<AnimatedSplashScreen> createState() => _AnimatedSplashScreenState();
+  State<EuroSplashScreen> createState() => _EuroSplashScreenState();
 }
 
-class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
+class _EuroSplashScreenState extends State<EuroSplashScreen>
     with SingleTickerProviderStateMixin {
-  static const Duration _totalDuration = Duration(milliseconds: 1900);
-  static const Duration _preloadGraceCap = Duration(milliseconds: 550);
-
   late final AnimationController _controller;
-  late final Animation<double> _iconScale;
-  late final Animation<double> _iconFade;
-  late final List<_LetterMotion> _letters;
-  late final Animation<double> _taglineFade;
-  late final Animation<double> _taglineSlide;
-
-  AppState? _listenedState;
-  Timer? _preloadTimer;
-  bool _animationDone = false;
-  bool _notified = false;
-  bool _graceStarted = false;
-  bool _graceElapsed = false;
+  late final Animation<double> _bgGlow;
+  late final Animation<double> _swooshProgress;
+  late final Animation<double> _eOpacity;
+  late final Animation<double> _eScale;
+  late final Animation<double> _sheenProgress;
+  late final Animation<double> _textOpacity;
+  late final Animation<double> _textSlide;
+  late final Animation<double> _fadeOut;
 
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(vsync: this, duration: _totalDuration);
 
-    // Step 1 (0.0s - 0.6s): Icon scale-up (0.75 -> 1.0) + fade-in.
-    _iconScale = Tween<double>(begin: 0.75, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _controller,
-        curve: const Interval(0.0, 0.316, curve: Curves.easeOutBack),
-      ),
-    );
-    _iconFade = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _controller,
-        curve: const Interval(0.0, 0.24, curve: Curves.easeOut),
-      ),
+    _controller = AnimationController(
+      vsync: this,
+      duration: widget.duration,
     );
 
-    // Step 2 (0.4s - 1.1s): Letter-by-letter assembly for "EURO" from 4 directions.
-    _letters = <_LetterMotion>[
-      _LetterMotion.build(
-        letter: 'E',
-        controller: _controller,
-        begin: 0.210,
-        end: 0.484,
-        offset: const Offset(-30, 0),
-      ),
-      _LetterMotion.build(
-        letter: 'U',
-        controller: _controller,
-        begin: 0.242,
-        end: 0.516,
-        offset: const Offset(0, -24),
-      ),
-      _LetterMotion.build(
-        letter: 'R',
-        controller: _controller,
-        begin: 0.274,
-        end: 0.547,
-        offset: const Offset(0, 24),
-      ),
-      _LetterMotion.build(
-        letter: 'O',
-        controller: _controller,
-        begin: 0.305,
-        end: 0.579,
-        offset: const Offset(30, 0),
-      ),
-    ];
-
-    // Step 3 (1.0s - 1.5s): Arabic tagline fade-in + subtle slide-up.
-    final CurvedAnimation taglineCurve = CurvedAnimation(
+    _bgGlow = CurvedAnimation(
       parent: _controller,
-      curve: const Interval(0.526, 0.789, curve: Curves.easeOutCubic),
+      curve: const Interval(0.0, 0.25, curve: Curves.easeOut),
     );
-    _taglineFade = Tween<double>(begin: 0.0, end: 1.0).animate(taglineCurve);
-    _taglineSlide = Tween<double>(begin: 14.0, end: 0.0).animate(taglineCurve);
+
+    _swooshProgress = CurvedAnimation(
+      parent: _controller,
+      curve: const Interval(0.05, 0.42, curve: Curves.easeInOutCubic),
+    );
+
+    _eOpacity = CurvedAnimation(
+      parent: _controller,
+      curve: const Interval(0.22, 0.48, curve: Curves.easeOut),
+    );
+
+    _eScale = Tween<double>(begin: 0.90, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _controller,
+        curve: const Interval(0.22, 0.55, curve: Curves.easeOutCubic),
+      ),
+    );
+
+    _sheenProgress = CurvedAnimation(
+      parent: _controller,
+      curve: const Interval(0.48, 0.74, curve: Curves.easeInOut),
+    );
+
+    _textOpacity = CurvedAnimation(
+      parent: _controller,
+      curve: const Interval(0.45, 0.72, curve: Curves.easeOut),
+    );
+
+    _textSlide = Tween<double>(begin: 14.0, end: 0.0).animate(
+      CurvedAnimation(
+        parent: _controller,
+        curve: const Interval(0.45, 0.75, curve: Curves.easeOutCubic),
+      ),
+    );
+
+    _fadeOut = Tween<double>(begin: 1.0, end: 0.0).animate(
+      CurvedAnimation(
+        parent: _controller,
+        curve: const Interval(0.88, 1.0, curve: Curves.easeIn),
+      ),
+    );
 
     _controller.addStatusListener((AnimationStatus status) {
-      if (status == AnimationStatus.completed) {
-        _animationDone = true;
-        _evaluateCompletion();
+      if (status == AnimationStatus.completed && mounted) {
+        widget.onFinished();
       }
     });
+
     _controller.forward();
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final AppState state = AppScope.read(context);
-    if (_listenedState != state) {
-      _listenedState?.removeListener(_evaluateCompletion);
-      _listenedState = state;
-      state.addListener(_evaluateCompletion);
-    }
-  }
-
-  void _evaluateCompletion() {
-    if (!mounted || !_animationDone || _notified) return;
-    final AppState? state = _listenedState;
-    if (state == null || state.status == SessionStatus.restoring) return;
-
-    // Give an already-in-flight initial Home catalog load a brief grace window so signed-in users
-    // land directly on populated cards without an abrupt skeleton jump, without blocking offline.
-    final bool waitingHomeData =
-        state.status == SessionStatus.signedIn && !state.partsLoaded && state.partsError == null;
-    if (waitingHomeData && !_graceElapsed) {
-      if (!_graceStarted) {
-        _graceStarted = true;
-        _preloadTimer = Timer(_preloadGraceCap, () {
-          _graceElapsed = true;
-          _evaluateCompletion();
-        });
-      }
-      return;
-    }
-
-    _preloadTimer?.cancel();
-    _notified = true;
-    widget.onCompleted();
-  }
-
-  @override
   void dispose() {
-    _preloadTimer?.cancel();
-    _listenedState?.removeListener(_evaluateCompletion);
     _controller.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final Palette p = Palette.of(context);
-    final List<Color> gradientColors = p.isDark
-        ? const <Color>[Color(0xFF06080E), Color(0xFF0C1528), Color(0xFF06080E)]
-        : const <Color>[Color(0xFFF6F9FF), Color(0xFFEEF3F9), Color(0xFFE3ECF7)];
-
     return Scaffold(
-      backgroundColor: p.bg,
-      body: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: gradientColors,
-          ),
-        ),
-        child: Stack(
-          fit: StackFit.expand,
-          children: <Widget>[
-            // Subtle centered radial accent glow behind the brand mark.
-            Center(
-              child: Container(
-                width: 280,
-                height: 280,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: <Color>[
-                      p.accent.withValues(alpha: p.isDark ? 0.16 : 0.10),
-                      p.accent.withValues(alpha: 0.0),
+      backgroundColor: const Color(0xFF040A18),
+      body: AnimatedBuilder(
+        animation: _controller,
+        builder: (BuildContext context, Widget? _) {
+          return Opacity(
+            opacity: _fadeOut.value,
+            child: Stack(
+              fit: StackFit.expand,
+              children: <Widget>[
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: RadialGradient(
+                      center: const Alignment(-0.55, -0.55),
+                      radius: 1.25,
+                      colors: <Color>[
+                        Color.fromRGBO(22, 42, 88, 0.75 * _bgGlow.value),
+                        const Color(0xFF071128),
+                        const Color(0xFF030712),
+                      ],
+                      stops: const <double>[0.0, 0.55, 1.0],
+                    ),
+                  ),
+                ),
+                Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      SizedBox(
+                        width: 240,
+                        height: 155,
+                        child: CustomPaint(
+                          painter: _EuroLogoPainter(
+                            swooshProgress: _swooshProgress.value,
+                            eOpacity: _eOpacity.value,
+                            eScale: _eScale.value,
+                            sheenProgress: _sheenProgress.value,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      Transform.translate(
+                        offset: Offset(0, _textSlide.value),
+                        child: Opacity(
+                          opacity: _textOpacity.value,
+                          child: ShaderMask(
+                            shaderCallback: (Rect bounds) => const LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: <Color>[
+                                Color(0xFFFFFFFF),
+                                Color(0xFFD5DCE6),
+                              ],
+                            ).createShader(bounds),
+                            child: Text(
+                              'EURO',
+                              textDirection: TextDirection.ltr,
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 30,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing:
+                                    lerpDouble(18.0, 13.0, _textOpacity.value),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
-              ),
+              ],
             ),
-            SafeArea(
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: AnimatedBuilder(
-                    animation: _controller,
-                    builder: (BuildContext context, Widget? child) {
-                      return Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          // Step 1: Full-bleed rounded-square icon with soft glow (no outer white padding box).
-                          FadeTransition(
-                            opacity: _iconFade,
-                            child: Transform.scale(
-                              scale: _iconScale.value,
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(20),
-                                  boxShadow: <BoxShadow>[
-                                    BoxShadow(
-                                      color: p.accent.withValues(alpha: p.isDark ? 0.30 : 0.18),
-                                      blurRadius: 34,
-                                      spreadRadius: 1,
-                                    ),
-                                    BoxShadow(
-                                      color: Colors.black.withValues(alpha: p.isDark ? 0.55 : 0.16),
-                                      blurRadius: 22,
-                                      offset: const Offset(0, 10),
-                                    ),
-                                  ],
-                                ),
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(20),
-                                  child: Image.asset(
-                                    'branding/icon_1024.png',
-                                    width: 108,
-                                    height: 108,
-                                    fit: BoxFit.cover,
-                                    filterQuality: FilterQuality.high,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 26),
-                          // Step 2: 4-direction "E U R O" horizontal assembly (forced LTR so RTL never reverses letters).
-                          Directionality(
-                            textDirection: TextDirection.ltr,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: _letters.map((_LetterMotion item) {
-                                final double t = item.curve.value;
-                                return Opacity(
-                                  opacity: t.clamp(0.0, 1.0),
-                                  child: Transform.translate(
-                                    offset: Offset.lerp(item.startOffset, Offset.zero, t) ?? Offset.zero,
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                                      child: Text(
-                                        item.letter,
-                                        style: TextStyle(
-                                          color: p.text,
-                                          fontSize: 30,
-                                          fontWeight: FontWeight.w900,
-                                          height: 1.0,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                );
-                              }).toList(growable: false),
-                            ),
-                          ),
-                          const SizedBox(height: 14),
-                          // Step 3: Arabic tagline reveal as a single smooth block.
-                          Opacity(
-                            opacity: _taglineFade.value.clamp(0.0, 1.0),
-                            child: Transform.translate(
-                              offset: Offset(0, _taglineSlide.value),
-                              child: Text(
-                                'قطع غيار سيارتك بمكان واحد',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: p.muted,
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w700,
-                                  height: 1.45,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
 }
 
-class _LetterMotion {
-  const _LetterMotion({
-    required this.letter,
-    required this.curve,
-    required this.startOffset,
+class _EuroLogoPainter extends CustomPainter {
+  final double swooshProgress;
+  final double eOpacity;
+  final double eScale;
+  final double sheenProgress;
+
+  _EuroLogoPainter({
+    required this.swooshProgress,
+    required this.eOpacity,
+    required this.eScale,
+    required this.sheenProgress,
   });
 
-  factory _LetterMotion.build({
-    required String letter,
-    required AnimationController controller,
-    required double begin,
-    required double end,
-    required Offset offset,
-  }) {
-    return _LetterMotion(
-      letter: letter,
-      curve: CurvedAnimation(
-        parent: controller,
-        curve: Interval(begin, end, curve: Curves.easeOutCubic),
-      ),
-      startOffset: offset,
-    );
+  @override
+  void paint(Canvas canvas, Size size) {
+    final double sx = size.width / 240.0;
+    final double sy = size.height / 155.0;
+
+    canvas.save();
+    canvas.scale(sx, sy);
+
+    if (swooshProgress > 0) {
+      final Path swooshPath = Path()
+        ..moveTo(48, 78)
+        ..cubicTo(6, 108, 22, 146, 98, 138)
+        ..cubicTo(174, 130, 232, 88, 212, 54)
+        ..cubicTo(205, 42, 194, 38, 184, 37);
+
+      final List<PathMetric> metrics = swooshPath.computeMetrics().toList();
+      if (metrics.isNotEmpty) {
+        final PathMetric metric = metrics.first;
+        final Path extracted = metric.extractPath(0, metric.length * swooshProgress);
+
+        final Paint swooshPaint = Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 10.5
+          ..strokeCap = StrokeCap.round
+          ..shader = const LinearGradient(
+            begin: Alignment.bottomLeft,
+            end: Alignment.topRight,
+            colors: <Color>[
+              Color(0xFFF6CE72),
+              Color(0xFFDF9F2F),
+              Color(0xFFB87B18),
+              Color(0xFFF2C25B),
+            ],
+          ).createShader(const Rect.fromLTWH(10, 35, 220, 110));
+
+        canvas.drawPath(extracted, swooshPaint);
+      }
+    }
+
+    if (eOpacity > 0) {
+      canvas.save();
+      canvas.translate(120, 72);
+      canvas.scale(eScale);
+      canvas.translate(-120, -72);
+
+      final Path ePath = Path()
+        ..moveTo(192, 18)
+        ..lineTo(116, 18)
+        ..cubicTo(86, 18, 69, 32, 60, 56)
+        ..lineTo(44, 96)
+        ..cubicTo(36, 116, 48, 128, 76, 128)
+        ..lineTo(148, 128)
+        ..lineTo(158, 105)
+        ..lineTo(86, 105)
+        ..cubicTo(74, 105, 70, 100, 74, 90)
+        ..lineTo(78, 80)
+        ..lineTo(156, 80)
+        ..lineTo(166, 58)
+        ..lineTo(87, 58)
+        ..lineTo(90, 50)
+        ..cubicTo(94, 41, 103, 38, 116, 38)
+        ..lineTo(182, 38)
+        ..close();
+
+      final Paint ePaint = Paint()
+        ..style = PaintingStyle.fill
+        ..shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: <Color>[
+            Color.fromRGBO(255, 255, 255, eOpacity),
+            Color.fromRGBO(226, 232, 240, eOpacity),
+            Color.fromRGBO(186, 195, 208, eOpacity),
+          ],
+        ).createShader(const Rect.fromLTWH(40, 18, 155, 112));
+
+      canvas.drawPath(ePath, ePaint);
+
+      if (sheenProgress > 0 && sheenProgress < 1) {
+        canvas.save();
+        canvas.clipPath(ePath);
+
+        final double sheenX = lerpDouble(-40.0, 240.0, sheenProgress)!;
+        final Paint sheenPaint = Paint()
+          ..shader = const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: <Color>[
+              Color.fromRGBO(255, 255, 255, 0.0),
+              Color.fromRGBO(255, 255, 255, 0.45),
+              Color.fromRGBO(255, 255, 255, 0.0),
+            ],
+            stops: <double>[0.25, 0.5, 0.75],
+          ).createShader(Rect.fromLTWH(sheenX, 0, 70, 145));
+
+        canvas.drawRect(const Rect.fromLTWH(35, 10, 165, 125), sheenPaint);
+        canvas.restore();
+      }
+
+      canvas.restore();
+    }
+
+    canvas.restore();
   }
 
-  final String letter;
-  final Animation<double> curve;
-  final Offset startOffset;
+  @override
+  bool shouldRepaint(covariant _EuroLogoPainter oldDelegate) {
+    return oldDelegate.swooshProgress != swooshProgress ||
+        oldDelegate.eOpacity != eOpacity ||
+        oldDelegate.eScale != eScale ||
+        oldDelegate.sheenProgress != sheenProgress;
+  }
 }

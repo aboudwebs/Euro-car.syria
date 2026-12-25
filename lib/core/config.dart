@@ -141,3 +141,144 @@ const String shamCashQrAsset = 'assets/images/sham_cash_qr.png';
 
 /// Days an account stays recoverable after the user asks to delete it (the server enforces the same 30 days).
 const int accountDeletionGraceDays = 30;
+
+/// Popular classes / series / models for each of the 6 supported European brands.
+const Map<String, List<String>> vehicleModelsByBrand = <String, List<String>>{
+  'Mercedes-Benz': <String>[
+    'C-Class',
+    'E-Class',
+    'S-Class',
+    'A-Class',
+    'B-Class',
+    'CLA',
+    'CLS',
+    'GLA',
+    'GLB',
+    'GLC',
+    'GLE',
+    'GLS',
+    'G-Class',
+    'ML-Class',
+    'SL',
+    'Vito',
+    'V-Class',
+    'Sprinter',
+  ],
+  'BMW': <String>[
+    '1 Series',
+    '2 Series',
+    '3 Series',
+    '4 Series',
+    '5 Series',
+    '6 Series',
+    '7 Series',
+    '8 Series',
+    'X1',
+    'X2',
+    'X3',
+    'X4',
+    'X5',
+    'X6',
+    'X7',
+    'Z4',
+    'M3',
+    'M4',
+    'M5',
+  ],
+  'Audi': <String>[
+    'A1',
+    'A3',
+    'A4',
+    'A5',
+    'A6',
+    'A7',
+    'A8',
+    'Q2',
+    'Q3',
+    'Q5',
+    'Q7',
+    'Q8',
+    'TT',
+    'RS6',
+    'e-tron',
+  ],
+  'Range Rover': <String>[
+    'Range Rover',
+    'Range Rover Sport',
+    'Range Rover Velar',
+    'Range Rover Evoque',
+    'Defender',
+    'Discovery',
+    'Discovery Sport',
+  ],
+  'Volkswagen': <String>[
+    'Golf',
+    'Passat',
+    'Tiguan',
+    'Touareg',
+    'Polo',
+    'Jetta',
+    'Arteon',
+    'T-Roc',
+    'Amarok',
+    'Caddy',
+    'Transporter',
+  ],
+  'Jaguar': <String>[
+    'XE',
+    'XF',
+    'XJ',
+    'F-Pace',
+    'E-Pace',
+    'I-Pace',
+    'F-Type',
+  ],
+};
+
+/// Returns preset models for [brand], or all popular models if [brand] is empty or custom.
+List<String> vehicleModelsForBrand(String brand) {
+  final String clean = brand.trim();
+  final List<String>? exact = vehicleModelsByBrand[clean];
+  if (exact != null) return exact;
+  if (clean.isEmpty) {
+    return <String>[
+      for (final List<String> list in vehicleModelsByBrand.values) ...list,
+    ];
+  }
+  return const <String>[];
+}
+
+const Map<String, int> _modelMinYear = <String, int>{
+  'CLA': 2013,
+  'GLA': 2014,
+  'GLB': 2019,
+  'GLC': 2015,
+  'GLE': 2015,
+  'GLS': 2016,
+  '2 Series': 2014,
+  '4 Series': 2013,
+  '8 Series': 2018,
+  'X2': 2018,
+  'X4': 2014,
+  'X7': 2019,
+  'Q2': 2016,
+  'Q8': 2018,
+  'e-tron': 2019,
+  'Range Rover Velar': 2017,
+  'Range Rover Evoque': 2011,
+  'Arteon': 2017,
+  'T-Roc': 2017,
+  'XE': 2015,
+  'F-Pace': 2016,
+  'E-Pace': 2017,
+  'I-Pace': 2018,
+  'F-Type': 2013,
+};
+
+/// Manufacturing years (descending from 2026) tailored to the selected [brand] and [model].
+List<String> vehicleYearsForSelection(String brand, String model) {
+  final int minYear = _modelMinYear[model.trim()] ?? 2000;
+  return <String>[
+    for (int year = 2026; year >= minYear; year--) '$year',
+  ];
+}

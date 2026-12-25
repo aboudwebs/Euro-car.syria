@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'package:euro_cars/app.dart';
 import 'package:euro_cars/core/session_store.dart';
 import 'package:euro_cars/screens/account/account_data_screen.dart' show AccountDataScreen;
+import 'package:euro_cars/screens/splash/animated_splash_screen.dart' show EuroSplashScreen;
 import 'package:euro_cars/screens/workshops/workshops_screen.dart' show WorkshopDirectoryItem;
 import 'package:euro_cars/widgets/inputs.dart' show PrimaryButton, SecondaryButton;
 import 'package:flutter/material.dart';
@@ -43,7 +44,7 @@ Future<void> settle(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 450));
 }
 
-/// Pumps the app through the 5s cold-launch EuroSplashScreen and its cross-fade transition.
+/// Pumps the app through the EuroSplashScreen video/fallback and its cross-fade transition.
 Future<void> launchApp(
   WidgetTester tester, {
   required SessionStore store,
@@ -51,7 +52,7 @@ Future<void> launchApp(
 }) async {
   await tester.pumpWidget(EuroApp(store: store, httpClient: httpClient));
   await tester.pump();
-  await tester.pump(const Duration(milliseconds: 5000));
+  await tester.pump(const Duration(milliseconds: 2000));
   await tester.pump(const Duration(milliseconds: 700));
 }
 
@@ -113,17 +114,18 @@ void main() {
   });
 
   group('signed out', () {
-    testWidgets('shows the animated splash while launching, then transitions to the welcome screen', (WidgetTester tester) async {
+    testWidgets('shows the splash while launching, then transitions to the welcome screen', (WidgetTester tester) async {
       usePhoneScreen(tester);
       await tester.pumpWidget(EuroApp(store: MemoryStore(<String, String>{'euro_intro_seen_v1': '1'}), httpClient: FakeServer().client));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 3500));
+      await tester.pump(const Duration(milliseconds: 500));
 
-      expect(find.text('EURO'), findsOneWidget);
+      expect(find.byType(EuroSplashScreen), findsOneWidget);
 
-      await tester.pump(const Duration(milliseconds: 1500));
+      await tester.pump(const Duration(milliseconds: 1600));
       await tester.pump(const Duration(milliseconds: 700));
 
+      expect(find.byType(EuroSplashScreen), findsNothing);
       expect(find.text('أهلاً بك في Euro Parts'), findsOneWidget);
       expect(find.text('اختر نوع حسابك للمتابعة'), findsOneWidget);
       expect(find.text('متابعة كضيف — تصفح الكتالوج فقط'), findsOneWidget);

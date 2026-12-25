@@ -5,6 +5,7 @@ import 'package:euro_cars/core/session_store.dart';
 import 'package:euro_cars/screens/catalog/catalog_screen.dart';
 import 'package:euro_cars/screens/home/home_screen.dart';
 import 'package:euro_cars/screens/special/special_request_screen.dart';
+import 'package:euro_cars/screens/splash/animated_splash_screen.dart';
 import 'package:euro_cars/screens/workshops/workshops_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -32,6 +33,9 @@ void _usePhoneScreen(WidgetTester tester) {
 
 Future<void> _settle(WidgetTester tester) async {
   await tester.pump();
+  if (find.byType(EuroSplashScreen).evaluate().isNotEmpty) {
+    await tester.pump(const Duration(milliseconds: 2000));
+  }
   await tester.pumpAndSettle();
 }
 

@@ -31,6 +31,7 @@ dependencies:
   google_sign_in: ^7.2.0
   firebase_messaging: ^16.0.3
   flutter_local_notifications: ^19.5.0
+  video_player: ^2.9.2
 
 dev_dependencies:
   flutter_test:
@@ -43,6 +44,7 @@ flutter:
   assets:
     - assets/images/
     - assets/images/brands/
+    - assets/videos/
     - branding/icon_1024.png
 
   # Tajawal (SIL Open Font License 1.1, see assets/fonts/OFL.txt) - the same Arabic family the web app uses.

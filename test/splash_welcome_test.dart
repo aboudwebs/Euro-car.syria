@@ -48,7 +48,7 @@ FakeServer _signedInServer(Map<String, dynamic> account) {
 void main() {
   setUpAll(_loadAppFont);
 
-  testWidgets('EuroSplashScreen renders 5s metallic CustomPainter logo, LTR EURO text, and transitions to redesigned welcome screen', (WidgetTester tester) async {
+  testWidgets('EuroSplashScreen uses #040A18 seamless background, safety fallback, and transitions to redesigned welcome screen', (WidgetTester tester) async {
     _usePhoneScreen(tester);
     await tester.pumpWidget(
       EuroApp(
@@ -57,28 +57,19 @@ void main() {
       ),
     );
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 3500));
+    await tester.pump(const Duration(milliseconds: 500));
 
     final Finder splashFinder = find.byType(EuroSplashScreen);
     expect(splashFinder, findsOneWidget);
     final EuroSplashScreen splashWidget = tester.widget<EuroSplashScreen>(splashFinder);
-    expect(splashWidget.duration, const Duration(seconds: 5));
+    expect(splashWidget.safetyTimeout, const Duration(seconds: 5));
 
-    // Dark navy background (#040A18) + CustomPainter metallic logo + explicit LTR EURO text.
     final Scaffold splashScaffold = tester.widget<Scaffold>(
       find.descendant(of: splashFinder, matching: find.byType(Scaffold)),
     );
     expect(splashScaffold.backgroundColor, const Color(0xFF040A18));
-    expect(
-      find.descendant(of: splashFinder, matching: find.byType(CustomPaint)),
-      findsWidgets,
-    );
-    final Text euroText = tester.widget<Text>(
-      find.descendant(of: splashFinder, matching: find.text('EURO')),
-    );
-    expect(euroText.textDirection, TextDirection.ltr);
 
-    // Complete 5s splash and cross-fade transition.
+    // Complete fallback + fade-out + cross-fade transition.
     await tester.pump(const Duration(milliseconds: 1600));
     await tester.pumpAndSettle();
 
@@ -111,7 +102,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('signed-in cold launch preloads Home data during 5s EuroSplashScreen and never replays splash on tab switches or resume', (WidgetTester tester) async {
+  testWidgets('signed-in cold launch preloads Home data during EuroSplashScreen and never replays splash on tab switches or resume', (WidgetTester tester) async {
     _usePhoneScreen(tester);
     final Map<String, dynamic> account = workshopJson();
     final FakeServer server = _signedInServer(account);
@@ -123,13 +114,13 @@ void main() {
 
     await tester.pumpWidget(EuroApp(store: store, httpClient: server.client));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 2500));
+    await tester.pump(const Duration(milliseconds: 500));
 
     // Splash runs while background preload runs.
     expect(find.byType(EuroSplashScreen), findsOneWidget);
     expect(server.requestsTo('GET', '/api/parts'), hasLength(1));
 
-    await tester.pump(const Duration(milliseconds: 2600));
+    await tester.pump(const Duration(milliseconds: 1600));
     await tester.pumpAndSettle();
 
     expect(find.byType(EuroSplashScreen), findsNothing);

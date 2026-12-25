@@ -382,7 +382,7 @@ void main() {
       await tester.pumpWidget(EuroApp(store: store, httpClient: server.client));
       await settle(tester);
 
-      await tester.tap(find.text('الورشات').last);
+      await tester.tap(find.text('ورشات الصيانة').last);
       await settle(tester);
       expect(find.text('ورشة تجريبية'), findsOneWidget);
       expect(find.text('تفاصيل الورشة'), findsOneWidget);

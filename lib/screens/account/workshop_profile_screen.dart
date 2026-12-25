@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart' hide Text;
+import 'package:geolocator/geolocator.dart';
 
 import '../../core/api_client.dart';
 import '../../core/config.dart';
@@ -36,6 +37,9 @@ class _WorkshopProfileScreenState extends State<WorkshopProfileScreen> {
   bool _listingBusy = false;
   String? _error;
   String? _notice;
+  double? _latitude;
+  double? _longitude;
+  bool _locationBusy = false;
 
   @override
   void initState() {
@@ -64,6 +68,8 @@ class _WorkshopProfileScreenState extends State<WorkshopProfileScreen> {
       _name.text = raw['name']?.toString() ?? '';
       _avatarUrl = raw['avatar_url']?.toString();
       _isListed = raw['is_listed'] != false;
+      _latitude = (raw['latitude'] as num?)?.toDouble();
+      _longitude = (raw['longitude'] as num?)?.toDouble();
       _city.text = raw['city']?.toString() ?? '';
       _description.text = raw['description']?.toString() ?? '';
       _whatsapp.text = raw['whatsapp_phone']?.toString() ?? '';
@@ -84,6 +90,42 @@ class _WorkshopProfileScreenState extends State<WorkshopProfileScreen> {
     }
   }
 
+  Future<void> _setWorkshopLocation() async {
+    if (_locationBusy) return;
+    setState(() { _locationBusy = true; _error = null; });
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        throw const ApiException('فعّل خدمة الموقع GPS في الهاتف ثم حاول مجدداً.');
+      }
+      LocationPermission permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
+      if (permission == LocationPermission.denied) throw const ApiException('لم يتم منح إذن الوصول إلى الموقع.');
+      if (permission == LocationPermission.deniedForever) throw const ApiException('إذن الموقع مرفوض نهائياً. فعّله من إعدادات التطبيق.');
+      final Position position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 25)),
+      );
+      if (!mounted) return;
+      setState(() {
+        _latitude = position.latitude;
+        _longitude = position.longitude;
+        _locationBusy = false;
+        _notice = 'تم تحديد موقع الورشة. اضغط حفظ بيانات الورشة لتثبيته.';
+      });
+    } on ApiException catch (e) {
+      if (mounted) setState(() { _locationBusy = false; _error = e.message; });
+    } catch (_) {
+      if (mounted) setState(() { _locationBusy = false; _error = 'تعذر تحديد الموقع. تحقق من GPS وحاول مجدداً.'; });
+    }
+  }
+
+  void _clearWorkshopLocation() {
+    setState(() {
+      _latitude = null;
+      _longitude = null;
+      _notice = 'سيتم حذف موقع الورشة عند حفظ البيانات.';
+    });
+  }
+
   Future<void> _save() async {
     if (_saving) return;
     if (_name.text.trim().isEmpty || _city.text.trim().isEmpty) {
@@ -101,6 +143,8 @@ class _WorkshopProfileScreenState extends State<WorkshopProfileScreen> {
         'address': _address.text.trim(),
         'workingHours': _hours.text.trim(),
         'specs': _specs.toList(),
+        'latitude': _latitude,
+        'longitude': _longitude,
       });
       if (mounted) setState(() { _saving = false; _notice = 'تم حفظ بيانات الورشة.'; });
     } on ApiException catch (e) {
@@ -392,6 +436,50 @@ class _WorkshopProfileScreenState extends State<WorkshopProfileScreen> {
                   ),
                   _field('المنطقة', _area),
                   _field('العنوان بالتفصيل', _address, lines: 2),
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 14),
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(color: p.panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: p.line)),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        Row(children: <Widget>[
+                          Icon(Icons.my_location_rounded, color: p.primary),
+                          const SizedBox(width: 8),
+                          Expanded(child: Text('موقع الورشة على GPS', style: TextStyle(color: p.text, fontWeight: FontWeight.w800))),
+                        ]),
+                        const SizedBox(height: 6),
+                        Text(
+                          _latitude != null && _longitude != null
+                              ? 'تم تحديد الموقع. سيظهر للعملاء ضمن الورشات القريبة.'
+                              : 'حدد موقع الورشة بدقة ليتمكن العملاء من العثور عليها بالقرب منهم.',
+                          style: TextStyle(color: p.muted, fontSize: 12),
+                        ),
+                        const SizedBox(height: 10),
+                        Wrap(spacing: 8, runSpacing: 8, children: <Widget>[
+                          FilledButton.icon(
+                            onPressed: _locationBusy ? null : _setWorkshopLocation,
+                            icon: _locationBusy
+                                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                                : const Icon(Icons.gps_fixed_rounded),
+                            label: Text(_locationBusy ? 'جارٍ تحديد الموقع...' : _latitude == null ? 'تحديد موقعي' : 'تحديث الموقع'),
+                          ),
+                          if (_latitude != null && _longitude != null)
+                            TextButton.icon(
+                              onPressed: _clearWorkshopLocation,
+                              icon: const Icon(Icons.delete_outline_rounded),
+                              label: const Text('إزالة الموقع'),
+                            ),
+                        ]),
+                        if (_latitude != null && _longitude != null)
+                          Text(
+                            'الإحداثيات: \${_latitude!.toStringAsFixed(5)}, \${_longitude!.toStringAsFixed(5)}',
+                            textDirection: TextDirection.ltr,
+                            style: TextStyle(color: p.muted, fontSize: 11),
+                          ),
+                      ],
+                    ),
+                  ),
                   _field('رقم واتساب الورشة', _whatsapp),
                   _field('ساعات العمل', _hours, hint: 'مثال: يومياً من 9 صباحاً حتى 6 مساءً'),
                   _field('نبذة عن الورشة', _description, lines: 4),

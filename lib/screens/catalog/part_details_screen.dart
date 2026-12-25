@@ -169,6 +169,30 @@ class _Details extends StatelessWidget {
                 part.displayBrand,
                 style: TextStyle(color: p.text.withValues(alpha: 0.8), fontSize: 15),
               ),
+              if (part.compatibleBrands.isNotEmpty) ...<Widget>[
+                const SizedBox(height: 12),
+                Text(
+                  'الماركات المتوافقة',
+                  style: TextStyle(color: p.text, fontSize: 14, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 7),
+                Wrap(
+                  spacing: 7,
+                  runSpacing: 7,
+                  children: part.compatibleBrands.map((String brand) => Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+                    decoration: BoxDecoration(
+                      color: p.accent.withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: p.accent.withValues(alpha: 0.25)),
+                    ),
+                    child: Text(
+                      brand,
+                      style: TextStyle(color: p.text, fontSize: 13, fontWeight: FontWeight.w600),
+                    ),
+                  )).toList(),
+                ),
+              ],
               if (part.inStock) ...<Widget>[
                 const SizedBox(height: 6),
                 InfoRow(

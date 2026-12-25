@@ -589,5 +589,15 @@ void main() {
       });
       expect(part.category, 'الفرامل');
     });
+
+    test('Part reads and normalises compatible brands from the catalog API', () {
+      final Part part = Part.fromJson(<String, dynamic>{
+        'id': 'p-fit',
+        'brand': 'BMW',
+        'compatible_brands': <String>[' Audi ', 'VW', '', 'Audi'],
+      });
+      expect(part.compatibleBrands, <String>['Audi', 'VW']);
+      expect(Part.fromJson(<String, dynamic>{'id': 'old'}).compatibleBrands, isEmpty);
+    });
   });
 }

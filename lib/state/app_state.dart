@@ -32,6 +32,7 @@ const int tabCart = 1;
 const int tabOrders = 2;
 const int tabDashboard = 3;
 const int tabAccount = 4;
+const int tabWorkshops = 5;
 
 /// What the orders tab lists: the catalog orders or the special requests.
 enum OrdersView { orders, requests }
@@ -263,7 +264,7 @@ class AppState extends ChangeNotifier {
   /// Switches the main tab and quietly refreshes the data that tab shows.
   void selectTab(int index) {
     final AppUser? current = _user;
-    if (current == null || index < tabCatalog || index > tabAccount) {
+    if ((current == null && !isGuest) || index < tabCatalog || index > tabWorkshops) {
       return;
     }
     if (index != _tab) {

@@ -124,14 +124,13 @@ void main() {
     await tester.pumpWidget(EuroApp(store: store, httpClient: server.client));
     await _settle(tester);
 
-    // 1. Top header cleanup: logo, user pill, bell, no "متجر اليورو" heading.
+    // 1. Top header cleanup: logo, user pill, bell.
     expect(find.text('اليورو'), findsOneWidget);
-    expect(find.text('متجر اليورو'), findsNothing);
     expect(find.textContaining('ورشة النور'), findsOneWidget);
 
     // 2. Hero search card tabs and search button.
     expect(find.text('اسم القطعة'), findsOneWidget);
-    expect(find.text('رقم الشاسيه'), findsOneWidget);
+    expect(find.text('رقم الشاصي'), findsOneWidget);
     expect(find.text('الموديل'), findsOneWidget);
     expect(find.text('بحث'), findsOneWidget);
 
@@ -140,7 +139,7 @@ void main() {
     expect(partSearchField.decoration?.hintText, 'اسم القطعة أو رقم القطعة');
 
     // Switching tabs updates placeholder / pickers dynamically.
-    await tester.tap(find.text('رقم الشاسيه'));
+    await tester.tap(find.text('رقم الشاصي'));
     await _settle(tester);
     expect(find.text('أدخل رقم الشاصيه (VIN) المكون من 17 خانة'), findsOneWidget);
 
@@ -153,7 +152,8 @@ void main() {
 
     // 3. 3-card swipeable hero carousel with EURO card background.
     expect(find.byType(PageView), findsOneWidget);
-    expect(find.text('تصفح الكتالوج'), findsOneWidget);
+    expect(find.text('قطع غيار ألمانية'), findsOneWidget);
+    expect(find.text('متجر اليورو'), findsOneWidget);
     expect(find.textContaining('توصيل مجاني لجميع المحافظات السورية'), findsOneWidget);
 
     // 4. 3x2 Brands grid (6 official logo images).
@@ -176,8 +176,8 @@ void main() {
     Finder homeScrollable() => find.descendant(of: find.byType(HomeScreen), matching: find.byType(Scrollable)).first;
 
     // 5. Catalog preview (4 items, no redundant hint, solid add-to-cart).
-    await tester.scrollUntilVisible(find.text('مختارات الكتالوج'), 300, scrollable: homeScrollable());
-    expect(find.text('مختارات الكتالوج'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('مختارات متجر اليورو'), 300, scrollable: homeScrollable());
+    expect(find.text('مختارات متجر اليورو'), findsOneWidget);
     expect(find.text('اضغط لعرض التفاصيل والتوافق'), findsNothing);
     expect(find.text('أضف للسلة'), findsWidgets);
     await tester.scrollUntilVisible(find.text('عرض المزيد').last, 300, scrollable: homeScrollable());
@@ -356,13 +356,14 @@ void main() {
     await tester.pumpWidget(EuroApp(store: MemoryStore(<String, String>{'euro_intro_seen_v1': '1'}), httpClient: server.client));
     await _settle(tester);
 
-    await tester.tap(find.text('متابعة كضيف — تصفح الكتالوج فقط'));
+    await tester.tap(find.text('متابعة كضيف — تصفح متجر اليورو فقط'));
     await _settle(tester);
 
-    await tester.tap(find.text('تصفح الكتالوج'));
+    await tester.tap(find.text('متجر اليورو'));
     await _settle(tester);
 
     expect(find.byType(CatalogScreen), findsOneWidget);
+    expect(find.text('متجر اليورو'), findsOneWidget);
     expect(find.text('اضغط لعرض التفاصيل والتوافق'), findsNothing);
     expect(find.text('تسجيل الدخول للشراء'), findsNothing);
 

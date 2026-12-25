@@ -70,8 +70,8 @@ class PartDetailsScreen extends StatelessWidget {
       child: EmptyState(
         icon: Icons.inventory_2_outlined,
         title: 'القطعة غير موجودة',
-        message: 'ربما لم تعد متاحة في الكتالوج.',
-        actionLabel: 'العودة إلى الكتالوج',
+        message: 'ربما لم تعد متاحة في متجر اليورو.',
+        actionLabel: 'العودة إلى متجر اليورو',
         onAction: () => Navigator.of(context).pop(),
       ),
     );

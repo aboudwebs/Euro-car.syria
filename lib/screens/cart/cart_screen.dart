@@ -494,8 +494,8 @@ class _CartScreenState extends State<CartScreen> {
             child: EmptyState(
               icon: Icons.shopping_bag_outlined,
               title: 'السلة فارغة',
-              message: 'أضف قطعاً من الكتالوج لتبدأ طلبك.',
-              actionLabel: 'تصفّح الكتالوج',
+              message: 'أضف قطعاً من متجر اليورو لتبدأ طلبك.',
+              actionLabel: 'تصفّح متجر اليورو',
               onAction: () => state.selectTab(tabCatalog),
             ),
           ),
@@ -517,7 +517,7 @@ class _CartScreenState extends State<CartScreen> {
     final String? error = _error;
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 104),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       children: <Widget>[
         if (!state.canUseSypInvoices) ...<Widget>[

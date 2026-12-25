@@ -287,7 +287,7 @@ class _AccountScreenState extends State<AccountScreen> {
         ),
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 104),
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             children: <Widget>[
               if (notice != null) ...<Widget>[
@@ -586,7 +586,7 @@ class _AccountScreenState extends State<AccountScreen> {
             Icon(Icons.shopping_bag_outlined, color: p.primary),
             const SizedBox(width: 12),
             Expanded(
-              child: Text('عميل — يمكنك تصفح الكتالوج وإرسال طلبات قطع الغيار.',
+              child: Text('عميل — يمكنك تصفح متجر اليورو وإرسال طلبات قطع الغيار.',
                   style: TextStyle(color: p.muted, fontSize: 13, height: 1.6)),
             ),
           ],

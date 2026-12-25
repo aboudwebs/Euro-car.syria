@@ -123,7 +123,7 @@ class DashboardScreen extends StatelessWidget {
             onRefresh: () => state.loadDashboard(),
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 104),
               children: children,
             ),
           ),

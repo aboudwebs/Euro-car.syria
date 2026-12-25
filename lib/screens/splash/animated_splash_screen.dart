@@ -104,6 +104,7 @@ class _EuroSplashScreenState extends State<EuroSplashScreen> {
     final Size videoSize = controller?.value.size ?? Size.zero;
     final bool canRenderVideo =
         _ready && controller != null && controller.value.isInitialized && videoSize.width > 0 && videoSize.height > 0;
+    final double aspect = canRenderVideo ? controller.value.aspectRatio : 16 / 9;
 
     return Scaffold(
       backgroundColor: _bgColor,
@@ -113,19 +114,23 @@ class _EuroSplashScreenState extends State<EuroSplashScreen> {
         curve: Curves.easeOut,
         child: ColoredBox(
           color: _bgColor,
-          child: SizedBox.expand(
+          child: Center(
             child: AnimatedOpacity(
               opacity: canRenderVideo ? 1.0 : 0.0,
               duration: const Duration(milliseconds: 220),
               curve: Curves.easeOut,
               child: canRenderVideo
-                  ? FittedBox(
-                      fit: BoxFit.cover,
-                      clipBehavior: Clip.hardEdge,
-                      child: SizedBox(
-                        width: videoSize.width,
-                        height: videoSize.height,
-                        child: VideoPlayer(controller),
+                  ? FractionallySizedBox(
+                      widthFactor: 0.72,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 320),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(20),
+                          child: AspectRatio(
+                            aspectRatio: aspect,
+                            child: VideoPlayer(controller),
+                          ),
+                        ),
                       ),
                     )
                   : const SizedBox.shrink(),

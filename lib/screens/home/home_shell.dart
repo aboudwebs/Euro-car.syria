@@ -91,6 +91,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       child: AppBackdrop(
         child: Scaffold(
           backgroundColor: Colors.transparent,
+          extendBody: true,
           body: Column(
             children: <Widget>[
               _TopBar(
@@ -114,18 +115,30 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           ),
           bottomNavigationBar: keyboardOpen
               ? null
-              : SafeArea(
-                  top: false,
-                  minimum: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-                  child: Material(
-                    elevation: 20,
-                    color: p.barBg,
-                    shadowColor: Colors.black.withValues(alpha: 0.18),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(28),
-                      side: BorderSide(color: p.barLine),
-                    ),
-                    clipBehavior: Clip.antiAlias,
+              : ColoredBox(
+                  color: Colors.transparent,
+                  child: SafeArea(
+                    top: false,
+                    minimum: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(28),
+                        boxShadow: <BoxShadow>[
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: p.isDark ? 0.42 : 0.14),
+                            blurRadius: 22,
+                            offset: const Offset(0, 8),
+                          ),
+                        ],
+                      ),
+                      child: Material(
+                        elevation: 0,
+                        color: p.barBg,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(28),
+                          side: BorderSide(color: p.barLine),
+                        ),
+                        clipBehavior: Clip.antiAlias,
                     child: NavigationBarTheme(
                       data: NavigationBarThemeData(
                         height: 66,
@@ -203,7 +216,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                         ],
                       ),
                     ),
+                    ),
                   ),
+                ),
                 ),
         ),
       ),

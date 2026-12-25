@@ -128,7 +128,7 @@ void main() {
       expect(find.byType(EuroSplashScreen), findsNothing);
       expect(find.text('أهلاً بك في Euro Parts'), findsOneWidget);
       expect(find.text('اختر نوع حسابك للمتابعة'), findsOneWidget);
-      expect(find.text('متابعة كضيف — تصفح الكتالوج فقط'), findsOneWidget);
+      expect(find.text('متابعة كضيف — تصفح متجر اليورو فقط'), findsOneWidget);
     });
 
     testWidgets('welcome screen uses the original EURO icon above the English app name', (WidgetTester tester) async {
@@ -267,17 +267,17 @@ void main() {
         ..reply('GET', '/api/workshops', <String, dynamic>{'workshops': <Object>[]});
       await launchApp(tester, store: MemoryStore(<String, String>{'euro_intro_seen_v1': '1'}), httpClient: server.client);
 
-      await tester.tap(find.text('متابعة كضيف — تصفح الكتالوج فقط'));
+      await tester.tap(find.text('متابعة كضيف — تصفح متجر اليورو فقط'));
       await settle(tester);
 
-      expect(find.text('متجر اليورو'), findsNothing);
-      expect(find.text('تصفح الكتالوج'), findsOneWidget);
+      expect(find.text('متجر اليورو'), findsOneWidget);
       expect(find.text('الماركات المتوفرة'), findsOneWidget);
       expect(find.text('السلة'), findsNothing);
       expect(find.text('طلباتي'), findsNothing);
       expect(find.text('لوحتي'), findsNothing);
-      await tester.scrollUntilVisible(find.text('مختارات الكتالوج'), 300, scrollable: find.byType(Scrollable).first);
-      expect(find.text('مختارات الكتالوج'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('مختارات متجر اليورو'), 300, scrollable: find.byType(Scrollable).first);
+      expect(find.text('مختارات متجر اليورو'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('فلتر زيت'), 300, scrollable: find.byType(Scrollable).first);
       expect(find.text('فلتر زيت'), findsWidgets);
       expect(find.text('أضف للسلة'), findsWidgets);
       expect(find.text('تسجيل الدخول للشراء'), findsNothing);
@@ -366,7 +366,8 @@ void main() {
         for (final String label in <String>['الرئيسية', 'السلة', 'طلباتي', 'لوحتي', 'الورشات']) {
           expect(find.text(label), findsWidgets, reason: label);
         }
-        await tester.scrollUntilVisible(find.text('مختارات الكتالوج'), 300, scrollable: find.byType(Scrollable).first);
+        await tester.scrollUntilVisible(find.text('مختارات متجر اليورو'), 300, scrollable: find.byType(Scrollable).first);
+        await tester.scrollUntilVisible(find.text('فلتر زيت'), 300, scrollable: find.byType(Scrollable).first);
         expect(find.text('فلتر زيت'), findsWidgets);
 
         await openEveryTab(tester);

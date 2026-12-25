@@ -235,7 +235,7 @@ class WorkshopDirectoryItemsScreenState extends State<WorkshopsScreen> {
                           )
                         : ListView.separated(
                             physics: const AlwaysScrollableScrollPhysics(),
-                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 104),
                             itemCount: shown.length,
                             separatorBuilder: (_, __) => const SizedBox(height: 10),
                             itemBuilder: (context, index) => WorkshopDirectoryItemCard(

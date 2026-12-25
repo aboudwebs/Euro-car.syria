@@ -97,7 +97,7 @@ void main() {
     expect(find.text('عميل'), findsOneWidget);
     expect(find.text('تصفح وشراء قطع الغيار الأصلية بسهولة'), findsOneWidget);
     expect(find.byIcon(Icons.chevron_left_rounded), findsNWidgets(3));
-    expect(find.text('متابعة كضيف — تصفح الكتالوج فقط'), findsOneWidget);
+    expect(find.text('متابعة كضيف — تصفح متجر اليورو فقط'), findsOneWidget);
     expect(find.text('Euro Parts · قطع غيار السيارات الأوروبية'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

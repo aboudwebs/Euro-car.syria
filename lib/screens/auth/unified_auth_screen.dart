@@ -492,7 +492,7 @@ class _UnifiedAuthScreenState extends State<UnifiedAuthScreen>
             onPressed: _busy ? null : AppScope.read(context).startGuestSession,
             icon: Icon(Icons.storefront_outlined, size: 19, color: p.primary),
             label: Text(
-              'متابعة كضيف — تصفح الكتالوج فقط',
+              'متابعة كضيف — تصفح متجر اليورو فقط',
               style: TextStyle(color: p.text, fontWeight: FontWeight.w700, fontSize: 13.5),
             ),
             style: OutlinedButton.styleFrom(

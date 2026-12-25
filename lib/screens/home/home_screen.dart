@@ -238,7 +238,7 @@ class _HomeScreenState extends State<HomeScreen> {
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 104),
         children: <Widget>[
           _HeroSearchCard(
             controller: _search,
@@ -276,7 +276,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           const SizedBox(height: 22),
           _SectionHeading(
-            title: 'مختارات الكتالوج',
+            title: 'مختارات متجر اليورو',
             actionLabel: 'عرض المزيد',
             onAction: () => openCatalogScreen(context),
           ),
@@ -425,7 +425,7 @@ class _HeroSearchCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 4),
                   _HeroTabChip(
-                    label: 'رقم الشاسيه',
+                    label: 'رقم الشاصي',
                     selected: activeTab == HeroSearchTab.vin,
                     onTap: () => onTabChanged(HeroSearchTab.vin),
                   ),
@@ -943,9 +943,9 @@ class _HeroCarouselBannerState extends State<_HeroCarouselBanner> {
       _HeroBannerSlide(
         badge: 'اليورو لقطع الغيار',
         badgeIcon: Icons.verified_rounded,
-        title: 'قطع غيار أصلية ومستعملة مكفولة',
-        subtitle: 'جودة أوروبية معتمدة للسيارات الحديثة مع توصيل مجاني لجميع المحافظات السورية.',
-        ctaLabel: 'تصفح الكتالوج',
+        title: 'قطع غيار ألمانية',
+        subtitle: 'قطع غيار أصلية ومستعملة مكفولة مع توصيل مجاني لجميع المحافظات السورية.',
+        ctaLabel: 'متجر اليورو',
         ctaIcon: Icons.storefront_rounded,
         onTap: widget.onExploreCatalog,
       ),
@@ -953,7 +953,7 @@ class _HeroCarouselBannerState extends State<_HeroCarouselBanner> {
         badge: 'دليل رقم الشاصي (VIN)',
         badgeIcon: Icons.qr_code_scanner_rounded,
         title: 'ابحث برقم الشاصي لضمان توافق 100%',
-        subtitle: 'رقم الشاصي المكوّن من 17 خانة يطابق القطعة الصحيحة لسيارتك بدقة تامة دون أخطاء.',
+        subtitle: 'رقم الشاصي المكوّن من 17 خانة يطابق القطعة الصحيحة لسيارتك بدقة تامة.',
         ctaLabel: 'مسح أو إدخال الشاصي',
         ctaIcon: Icons.document_scanner_outlined,
         onTap: widget.onVinGuideAction,
@@ -962,7 +962,7 @@ class _HeroCarouselBannerState extends State<_HeroCarouselBanner> {
         badge: 'مزايا المسوّقين والورشات',
         badgeIcon: Icons.workspace_premium_rounded,
         title: 'عمولة 2% على كل عملية مبيع',
-        subtitle: 'اعمل كمسوّق معتمد بعمولة 2% على المبيعات، مع كاش باك للورشات يصل إلى 15% وخدمة طلب القطع الخاصة.',
+        subtitle: 'عمولة 2% للمسوّقين على المبيعات، وكاش باك للورشات حتى 15%.',
         ctaLabel: 'اطلب قطعة خاصة',
         ctaIcon: Icons.add_circle_outline_rounded,
         onTap: widget.onBenefitsAction,
@@ -973,7 +973,7 @@ class _HeroCarouselBannerState extends State<_HeroCarouselBanner> {
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         SizedBox(
-          height: 204,
+          height: 216,
           child: PageView.builder(
             controller: _pageController,
             padEnds: false,
@@ -1072,7 +1072,7 @@ class _HeroCarouselCard extends StatelessWidget {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+              padding: const EdgeInsets.fromLTRB(16, 13, 16, 13),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1107,11 +1107,10 @@ class _HeroCarouselCard extends StatelessWidget {
                       const SizedBox(height: 8),
                       Text(
                         slide.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        maxLines: 2,
                         style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 16.5,
+                          fontSize: 15.5,
                           fontWeight: FontWeight.w800,
                           height: 1.25,
                         ),
@@ -1119,12 +1118,11 @@ class _HeroCarouselCard extends StatelessWidget {
                       const SizedBox(height: 4),
                       Text(
                         slide.subtitle,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
+                        maxLines: 3,
                         style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.90),
-                          fontSize: 12.2,
-                          height: 1.4,
+                          color: Colors.white.withValues(alpha: 0.92),
+                          fontSize: 12,
+                          height: 1.38,
                         ),
                       ),
                     ],
@@ -1271,7 +1269,7 @@ class _CatalogPreviewSection extends StatelessWidget {
     if (parts.isEmpty) {
       return const EmptyState(
         icon: Icons.inventory_2_outlined,
-        title: 'لا توجد قطع في الكتالوج حالياً',
+        title: 'لا توجد قطع في متجر اليورو حالياً',
         message: 'اسحب للأسفل للتحديث أو اطلب قطعة خاصة.',
       );
     }
@@ -1286,7 +1284,7 @@ class _CatalogPreviewSection extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               Expanded(
-                child: _CompactPartCard(
+                child: CompactPartCard(
                   part: left,
                   onTap: () => onOpenPart(left),
                 ),
@@ -1295,7 +1293,7 @@ class _CatalogPreviewSection extends StatelessWidget {
               Expanded(
                 child: right == null
                     ? const SizedBox.shrink()
-                    : _CompactPartCard(
+                    : CompactPartCard(
                         part: right,
                         onTap: () => onOpenPart(right),
                       ),
@@ -1324,8 +1322,8 @@ class _CatalogPreviewSection extends StatelessWidget {
   }
 }
 
-class _CompactPartCard extends StatelessWidget {
-  const _CompactPartCard({required this.part, required this.onTap});
+class CompactPartCard extends StatelessWidget {
+  const CompactPartCard({super.key, required this.part, required this.onTap});
 
   final Part part;
   final VoidCallback onTap;
@@ -1419,7 +1417,10 @@ class _CompactPartCard extends StatelessWidget {
         width: double.infinity,
         height: 36,
         child: FilledButton.icon(
-          onPressed: state.exitGuestSession,
+          onPressed: () {
+            state.exitGuestSession();
+            Navigator.of(context).popUntil((Route<dynamic> route) => route.isFirst);
+          },
           style: FilledButton.styleFrom(
             backgroundColor: p.accent,
             foregroundColor: Colors.white,
@@ -1900,7 +1901,7 @@ void _showUserGuideSheet(BuildContext context) {
                 const _GuideStep(
                   number: '4',
                   title: 'اطلب القطع غير المتوفرة',
-                  description: 'إذا لم تجد القطعة في الكتالوج، استخدم بطاقة «ما لقيت القطعة؟» لرفع طلب خاص وسنؤمّنها ونسعّرها لك.',
+                  description: 'إذا لم تجد القطعة في متجر اليورو، استخدم بطاقة «ما لقيت القطعة؟» لرفع طلب خاص وسنؤمّنها ونسعّرها لك.',
                 ),
                 const SizedBox(height: 16),
                 if (!state.isGuest)

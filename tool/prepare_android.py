@@ -126,12 +126,12 @@ def patch_manifest(path: pathlib.Path) -> bool:
             raise PatchError("no <manifest> element found in AndroidManifest.xml")
 
     if "android.permission.ACCESS_FINE_LOCATION" not in text:
-        text, count = re.subn(r"(<manifest\\b[^>]*>)", r"\\1\\n    " + LOCATION_FINE, text, count=1)
+        text, count = re.subn(r"(<manifest\b[^>]*>)", r"\1\n    " + LOCATION_FINE, text, count=1)
         if count != 1:
             raise PatchError("no <manifest> element found for fine location permission")
 
     if "android.permission.ACCESS_COARSE_LOCATION" not in text:
-        text, count = re.subn(r"(<manifest\\b[^>]*>)", r"\\1\\n    " + LOCATION_COARSE, text, count=1)
+        text, count = re.subn(r"(<manifest\b[^>]*>)", r"\1\n    " + LOCATION_COARSE, text, count=1)
         if count != 1:
             raise PatchError("no <manifest> element found for coarse location permission")
 

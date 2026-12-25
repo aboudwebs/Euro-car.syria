@@ -182,8 +182,10 @@ void main() {
       expect(find.text('حساب مسوّق'), findsNothing);
       expect(find.text('زبون مستقل'), findsNothing);
 
-      await tester.ensureVisible(find.text('العودة للبداية'));
-      await tester.tap(find.text('العودة للبداية'));
+      expect(find.text('العودة للبداية'), findsNothing);
+      final Finder topBack = find.byIcon(Icons.arrow_back_ios_new_rounded);
+      expect(topBack, findsOneWidget);
+      await tester.tap(topBack);
       await settle(tester);
       expect(find.text('اختر نوع حسابك للمتابعة'), findsOneWidget);
     });

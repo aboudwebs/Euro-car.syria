@@ -48,11 +48,12 @@ FakeServer _signedInServer(Map<String, dynamic> account) {
 void main() {
   setUpAll(_loadAppFont);
 
-  testWidgets('EuroSplashScreen uses #040A18 seamless background, safety fallback, and transitions to redesigned welcome screen', (WidgetTester tester) async {
+  testWidgets('first cold launch selects 5s intro video (#050A1B), marks seen, transitions to welcome, and pins top-start back icon across role views', (WidgetTester tester) async {
     _usePhoneScreen(tester);
+    final MemoryStore store = MemoryStore(<String, String>{'euro_intro_seen_v1': '1'});
     await tester.pumpWidget(
       EuroApp(
-        store: MemoryStore(<String, String>{'euro_intro_seen_v1': '1'}),
+        store: store,
         httpClient: FakeServer().client,
       ),
     );
@@ -61,13 +62,15 @@ void main() {
 
     final Finder splashFinder = find.byType(EuroSplashScreen);
     expect(splashFinder, findsOneWidget);
-    final EuroSplashScreen splashWidget = tester.widget<EuroSplashScreen>(splashFinder);
-    expect(splashWidget.safetyTimeout, const Duration(seconds: 5));
+    final EuroSplashScreenState splashState = tester.state<EuroSplashScreenState>(splashFinder);
+    expect(splashState.selectedAsset, EuroSplashScreenState.fullIntroAsset);
+    expect(splashState.activeSafetyTimeout, EuroSplashScreenState.fullSafetyTimeout);
+    expect(await store.read(EuroSplashScreenState.seenFullSplashKey), '1');
 
     final Scaffold splashScaffold = tester.widget<Scaffold>(
       find.descendant(of: splashFinder, matching: find.byType(Scaffold)),
     );
-    expect(splashScaffold.backgroundColor, const Color(0xFF040A18));
+    expect(splashScaffold.backgroundColor, const Color(0xFF050A1B));
 
     // Complete fallback + fade-out + cross-fade transition.
     await tester.pump(const Duration(milliseconds: 1600));
@@ -76,7 +79,7 @@ void main() {
     expect(find.byType(EuroSplashScreen), findsNothing);
     expect(find.byType(UnifiedAuthScreen), findsOneWidget);
 
-    // Welcome screen checks: full-bleed ClipRRect logo, tightened spacing, 3 RTL role cards, guest CTA, footer.
+    // Welcome screen checks.
     final Finder welcomeLogo = find.ancestor(
       of: find.byWidgetPredicate(
         (Widget w) => w is Image && w.image is AssetImage && (w.image as AssetImage).assetName == 'branding/icon_1024.png',
@@ -91,18 +94,34 @@ void main() {
     expect(cardTop - subtitleBottom, lessThan(60));
 
     expect(find.text('شركة / ورشة'), findsOneWidget);
-    expect(find.text('أسعار الجملة، دفتر دين، وكاش باك خاص للورشات'), findsOneWidget);
     expect(find.text('مسوّق'), findsOneWidget);
-    expect(find.text('عمولات ومبيعات مخصصة للمسوقين المعتمدين'), findsOneWidget);
     expect(find.text('عميل'), findsOneWidget);
-    expect(find.text('تصفح وشراء قطع الغيار الأصلية بسهولة'), findsOneWidget);
-    expect(find.byIcon(Icons.chevron_left_rounded), findsNWidgets(3));
     expect(find.text('متابعة كضيف — تصفح متجر اليورو فقط'), findsOneWidget);
     expect(find.text('Euro Parts · قطع غيار السيارات الأوروبية'), findsOneWidget);
+    expect(find.byIcon(Icons.arrow_back_ios_new_rounded), findsNothing);
+
+    // Test pinned top-start back icon on all 3 role registration views (and bottom text button removed).
+    final double screenCenterX = tester.getCenter(find.byType(UnifiedAuthScreen)).dx;
+    for (final String role in <String>['شركة / ورشة', 'مسوّق', 'عميل']) {
+      await tester.tap(find.text(role));
+      await tester.pumpAndSettle();
+
+      expect(find.text('العودة للبداية'), findsNothing);
+      final Finder backIcon = find.byIcon(Icons.arrow_back_ios_new_rounded);
+      expect(backIcon, findsOneWidget, reason: 'missing pinned back icon for $role');
+      // In Arabic RTL, top-start is top-right (dx > screenCenterX).
+      expect(tester.getCenter(backIcon).dx, greaterThan(screenCenterX));
+      expect(tester.getCenter(backIcon).dy, lessThan(120));
+
+      await tester.tap(backIcon);
+      await tester.pumpAndSettle();
+      expect(find.text('اختر نوع حسابك للمتابعة'), findsOneWidget);
+    }
+
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('signed-in cold launch preloads Home data during EuroSplashScreen and never replays splash on tab switches or resume', (WidgetTester tester) async {
+  testWidgets('subsequent cold launch selects 2.5s short intro video, preloads Home data, and never replays splash', (WidgetTester tester) async {
     _usePhoneScreen(tester);
     final Map<String, dynamic> account = workshopJson();
     final FakeServer server = _signedInServer(account);
@@ -110,14 +129,19 @@ void main() {
       tokenKey: 'tok-1',
       userKey: jsonEncode(account),
       themeKey: 'dark',
+      EuroSplashScreenState.seenFullSplashKey: '1',
     });
 
     await tester.pumpWidget(EuroApp(store: store, httpClient: server.client));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 
-    // Splash runs while background preload runs.
-    expect(find.byType(EuroSplashScreen), findsOneWidget);
+    // Subsequent launch picks the short 2.5s video and 3.5s safety timeout while background preload runs.
+    final Finder splashFinder = find.byType(EuroSplashScreen);
+    expect(splashFinder, findsOneWidget);
+    final EuroSplashScreenState splashState = tester.state<EuroSplashScreenState>(splashFinder);
+    expect(splashState.selectedAsset, EuroSplashScreenState.shortIntroAsset);
+    expect(splashState.activeSafetyTimeout, EuroSplashScreenState.shortSafetyTimeout);
     expect(server.requestsTo('GET', '/api/parts'), hasLength(1));
 
     await tester.pump(const Duration(milliseconds: 1600));

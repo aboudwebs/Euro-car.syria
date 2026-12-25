@@ -11,57 +11,102 @@ import '../../widgets/tx.dart';
 
 /// The page frame of both auth screens: the glowing backdrop, a scrollable column no wider than 600 px.
 class AuthScaffold extends StatelessWidget {
-  const AuthScaffold({super.key, required this.child, this.footer});
+  const AuthScaffold({super.key, required this.child, this.footer, this.onBack});
 
   final Widget child;
   final Widget? footer;
+  final VoidCallback? onBack;
 
   @override
   Widget build(BuildContext context) {
+    final Palette p = Palette.of(context);
     final Widget? bottomFooter = footer;
+    final VoidCallback? backTap = onBack;
+
+    final Widget scrollBody = bottomFooter == null
+        ? Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(14, 20, 14, 28),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 600),
+                child: child,
+              ),
+            ),
+          )
+        : LayoutBuilder(
+            builder: (BuildContext context, BoxConstraints constraints) {
+              const double verticalPad = 30;
+              final double minHeight =
+                  (constraints.maxHeight - verticalPad).clamp(0.0, double.infinity);
+              return SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: 600,
+                      minHeight: minHeight,
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        child,
+                        Padding(
+                          padding: const EdgeInsets.only(top: 16),
+                          child: bottomFooter,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+          );
+
     return AppBackdrop(
       child: Scaffold(
         backgroundColor: Colors.transparent,
         body: SafeArea(
-          child: bottomFooter == null
-              ? Center(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(14, 20, 14, 28),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 600),
-                      child: child,
-                    ),
-                  ),
-                )
-              : LayoutBuilder(
-                  builder: (BuildContext context, BoxConstraints constraints) {
-                    const double verticalPad = 30;
-                    final double minHeight =
-                        (constraints.maxHeight - verticalPad).clamp(0.0, double.infinity);
-                    return SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
-                      child: Center(
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(
-                            maxWidth: 600,
-                            minHeight: minHeight,
-                          ),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: <Widget>[
-                              child,
-                              Padding(
-                                padding: const EdgeInsets.only(top: 16),
-                                child: bottomFooter,
+          child: Stack(
+            fit: StackFit.expand,
+            children: <Widget>[
+              scrollBody,
+              if (backTap != null)
+                PositionedDirectional(
+                  top: 10,
+                  start: 14,
+                  child: Semantics(
+                    button: true,
+                    label: 'العودة للبداية',
+                    child: Tooltip(
+                      message: 'العودة للبداية',
+                      child: Material(
+                        color: p.isDark ? p.glass2 : p.panel.withValues(alpha: 0.92),
+                        shape: CircleBorder(side: BorderSide(color: p.line)),
+                        elevation: p.isDark ? 0 : 2,
+                        shadowColor: Colors.black.withValues(alpha: 0.10),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: backTap,
+                          customBorder: const CircleBorder(),
+                          child: SizedBox(
+                            width: 42,
+                            height: 42,
+                            child: Center(
+                              child: Icon(
+                                Icons.arrow_back_ios_new_rounded,
+                                size: 18,
+                                color: p.text,
                               ),
-                            ],
+                            ),
                           ),
                         ),
                       ),
-                    );
-                  },
+                    ),
+                  ),
                 ),
+            ],
+          ),
         ),
       ),
     );

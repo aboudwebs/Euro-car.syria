@@ -348,6 +348,7 @@ class _UnifiedAuthScreenState extends State<UnifiedAuthScreen>
   Widget build(BuildContext context) {
     final p = Palette.of(context);
     return AuthScaffold(
+      onBack: _mode != _Mode.welcome ? () => _modeTo(_Mode.welcome) : null,
       footer: Text(
         'Euro Parts · قطع غيار السيارات الأوروبية',
         textAlign: TextAlign.center,
@@ -437,8 +438,6 @@ class _UnifiedAuthScreenState extends State<UnifiedAuthScreen>
             const SizedBox(height: 8),
             Text('جارٍ التحقق من الحساب...', textAlign: TextAlign.center, style: TextStyle(color: p.muted)),
           ],
-          if (_mode != _Mode.welcome)
-            TextButton(onPressed: _busy ? null : () => _modeTo(_Mode.welcome), child: const Text('العودة للبداية')),
         ],
       ),
     );

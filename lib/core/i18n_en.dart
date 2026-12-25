@@ -683,4 +683,6 @@ const Map<String, String> enTexts = <String, String>{
   'هذا يبدو رقم شاصي (VIN). لا يمكن البحث في متجر اليورو بهذا الرقم، لذلك نعرض كل القطع. أرسله مع طلب خاص لنؤمّن لك القطعة المطابقة لسيارتك.': 'This looks like a VIN. EURO Store cannot be searched by it, so all parts are shown. Send it with a special request and we will source the matching part.',
   'عرض كقائمة': 'List view',
   'عرض كشبكة': 'Grid view',
+  'ميزات تطبيق اليورو': 'EURO App Features',
+  'عمولة 2% للمسوّقين على المبيعات، كاش باك للورشات حتى 15%، وتوفير طلبات القطع الخاصة.': '2% sales commission for marketers, up to 15% workshop cashback, and special part sourcing.',
 };

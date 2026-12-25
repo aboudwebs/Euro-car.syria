@@ -266,7 +266,6 @@ class _HomeScreenState extends State<HomeScreen> {
               setState(() => _searchTab = HeroSearchTab.vin);
               _scanVin();
             },
-            onBenefitsAction: () => _openSpecialRequestOrLogin(state),
           ),
           const SizedBox(height: 22),
           const _SectionHeading(title: 'الماركات المتوفرة'),
@@ -915,12 +914,10 @@ class _HeroCarouselBanner extends StatefulWidget {
   const _HeroCarouselBanner({
     required this.onExploreCatalog,
     required this.onVinGuideAction,
-    required this.onBenefitsAction,
   });
 
   final VoidCallback onExploreCatalog;
   final VoidCallback onVinGuideAction;
-  final VoidCallback onBenefitsAction;
 
   @override
   State<_HeroCarouselBanner> createState() => _HeroCarouselBannerState();
@@ -958,14 +955,11 @@ class _HeroCarouselBannerState extends State<_HeroCarouselBanner> {
         ctaIcon: Icons.document_scanner_outlined,
         onTap: widget.onVinGuideAction,
       ),
-      _HeroBannerSlide(
+      const _HeroBannerSlide(
         badge: 'مزايا المسوّقين والورشات',
         badgeIcon: Icons.workspace_premium_rounded,
-        title: 'عمولة 2% على كل عملية مبيع',
-        subtitle: 'عمولة 2% للمسوّقين على المبيعات، وكاش باك للورشات حتى 15%.',
-        ctaLabel: 'اطلب قطعة خاصة',
-        ctaIcon: Icons.add_circle_outline_rounded,
-        onTap: widget.onBenefitsAction,
+        title: 'ميزات تطبيق اليورو',
+        subtitle: 'عمولة 2% للمسوّقين على المبيعات، كاش باك للورشات حتى 15%، وتوفير طلبات القطع الخاصة.',
       ),
     ];
 
@@ -1017,18 +1011,18 @@ class _HeroBannerSlide {
     required this.badgeIcon,
     required this.title,
     required this.subtitle,
-    required this.ctaLabel,
-    required this.ctaIcon,
-    required this.onTap,
+    this.ctaLabel,
+    this.ctaIcon,
+    this.onTap,
   });
 
   final String badge;
   final IconData badgeIcon;
   final String title;
   final String subtitle;
-  final String ctaLabel;
-  final IconData ctaIcon;
-  final VoidCallback onTap;
+  final String? ctaLabel;
+  final IconData? ctaIcon;
+  final VoidCallback? onTap;
 }
 
 class _HeroCarouselCard extends StatelessWidget {
@@ -1038,6 +1032,11 @@ class _HeroCarouselCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final String? ctaLabel = slide.ctaLabel;
+    final IconData? ctaIcon = slide.ctaIcon;
+    final VoidCallback? onTap = slide.onTap;
+    final bool hasCta = ctaLabel != null && onTap != null;
+
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(22),
@@ -1075,7 +1074,7 @@ class _HeroCarouselCard extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 13, 16, 13),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                mainAxisAlignment: hasCta ? MainAxisAlignment.spaceBetween : MainAxisAlignment.start,
                 children: <Widget>[
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1104,47 +1103,48 @@ class _HeroCarouselCard extends StatelessWidget {
                           ],
                         ),
                       ),
-                      const SizedBox(height: 8),
+                      SizedBox(height: hasCta ? 8 : 14),
                       Text(
                         slide.title,
                         maxLines: 2,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: Colors.white,
-                          fontSize: 15.5,
+                          fontSize: hasCta ? 15.5 : 17.5,
                           fontWeight: FontWeight.w800,
                           height: 1.25,
                         ),
                       ),
-                      const SizedBox(height: 4),
+                      SizedBox(height: hasCta ? 4 : 8),
                       Text(
                         slide.subtitle,
-                        maxLines: 3,
+                        maxLines: hasCta ? 3 : 4,
                         style: TextStyle(
                           color: Colors.white.withValues(alpha: 0.92),
-                          fontSize: 12,
-                          height: 1.38,
+                          fontSize: hasCta ? 12 : 13,
+                          height: 1.45,
                         ),
                       ),
                     ],
                   ),
-                  FilledButton.icon(
-                    onPressed: slide.onTap,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: const Color(0xFF0A4DA2),
-                      elevation: 0,
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                      minimumSize: const Size(0, 38),
-                      shape: const StadiumBorder(),
-                      textStyle: const TextStyle(
-                        fontFamily: appFont,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
+                  if (hasCta)
+                    FilledButton.icon(
+                      onPressed: onTap,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        foregroundColor: const Color(0xFF0A4DA2),
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        minimumSize: const Size(0, 38),
+                        shape: const StadiumBorder(),
+                        textStyle: const TextStyle(
+                          fontFamily: appFont,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
+                      icon: Icon(ctaIcon ?? Icons.arrow_forward_rounded, size: 17),
+                      label: Text(ctaLabel),
                     ),
-                    icon: Icon(slide.ctaIcon, size: 17),
-                    label: Text(slide.ctaLabel),
-                  ),
                 ],
               ),
             ),

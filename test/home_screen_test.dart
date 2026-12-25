@@ -392,8 +392,12 @@ void main() {
 
     await tester.drag(pageView, const Offset(350, 0));
     await _settle(tester);
-    expect(find.text('عمولة 2% على كل عملية مبيع'), findsOneWidget);
-    expect(find.text('اطلب قطعة خاصة'), findsOneWidget);
+    expect(find.text('ميزات تطبيق اليورو'), findsOneWidget);
+    expect(
+      find.text('عمولة 2% للمسوّقين على المبيعات، كاش باك للورشات حتى 15%، وتوفير طلبات القطع الخاصة.'),
+      findsOneWidget,
+    );
+    expect(find.text('اطلب قطعة خاصة'), findsNothing);
 
     // Switch to Model tab and test linked pickers + brand reset + manual entry.
     await tester.tap(find.text('الموديل'));

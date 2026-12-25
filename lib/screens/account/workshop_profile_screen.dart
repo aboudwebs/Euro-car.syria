@@ -473,7 +473,7 @@ class _WorkshopProfileScreenState extends State<WorkshopProfileScreen> {
                         ]),
                         if (_latitude != null && _longitude != null)
                           Text(
-                            'الإحداثيات: \${_latitude!.toStringAsFixed(5)}, \${_longitude!.toStringAsFixed(5)}',
+                            'الإحداثيات: ${_latitude!.toStringAsFixed(5)}, ${_longitude!.toStringAsFixed(5)}',
                             textDirection: TextDirection.ltr,
                             style: TextStyle(color: p.muted, fontSize: 11),
                           ),

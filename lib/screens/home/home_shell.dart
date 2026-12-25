@@ -171,8 +171,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                           ),
                         ],
                         NavigationDestination(
-                          icon: const Icon(Icons.build_outlined),
-                          selectedIcon: const _AnimatedNavIcon(icon: Icons.build_rounded),
+                          icon: const Icon(Icons.handyman_outlined),
+                          selectedIcon: const _AnimatedNavIcon(icon: Icons.handyman_rounded),
                           label: tr('ورشات الصيانة'),
                         ),
                       ],

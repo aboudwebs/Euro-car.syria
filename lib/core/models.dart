@@ -127,9 +127,14 @@ class Part {
     this.category,
     this.nameEn,
     this.brandEn,
+    this.compatibleBrands = const <String>[],
   });
 
   factory Part.fromJson(Map<String, dynamic> json) {
+    final Object? compatibleValue = json['compatible_brands'] ?? json['compatibleBrands'];
+    final List<String> compatibleBrands = compatibleValue is List
+        ? compatibleValue.map((Object? value) => asString(value).trim()).where((String value) => value.isNotEmpty).toSet().toList()
+        : const <String>[];
     return Part(
       id: asString(json['id']),
       name: asString(json['name'], 'قطعة'),
@@ -145,6 +150,7 @@ class Part {
       category: asOptionalString(json['category'])?.trim(),
       nameEn: asOptionalString(json['name_en']) ?? asOptionalString(json['nameEn']),
       brandEn: asOptionalString(json['brand_en']) ?? asOptionalString(json['brandEn']),
+      compatibleBrands: compatibleBrands,
     );
   }
 
@@ -158,6 +164,9 @@ class Part {
   final String? nameEn;
   /// Optional official English make/brand name supplied by the catalog API.
   final String? brandEn;
+
+  /// Other vehicle makes explicitly confirmed by the admin as compatible with this part.
+  final List<String> compatibleBrands;
 
   String get displayName => DisplayPrefs.isEnglish && (nameEn?.trim().isNotEmpty ?? false) ? nameEn!.trim() : tr(name);
   String get displayBrand => DisplayPrefs.isEnglish && (brandEn?.trim().isNotEmpty ?? false) ? brandEn!.trim() : tr(brand);

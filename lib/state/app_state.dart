@@ -275,7 +275,7 @@ class AppState extends ChangeNotifier {
       unawaited(loadSettings());
       // Stock may have changed, and a workshop needs its current debt balance to offer the debt ledger.
       unawaited(loadParts(silent: true));
-      if (current.isWorkshop) {
+      if (current?.isWorkshop == true) {
         unawaited(loadDashboard(silent: true));
       }
     } else if (index == tabOrders) {

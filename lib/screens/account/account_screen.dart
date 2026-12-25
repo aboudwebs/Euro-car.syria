@@ -703,11 +703,13 @@ class _ProfileLine extends StatelessWidget {
           Icon(icon, size: small ? 13 : 15, color: ink),
           const SizedBox(width: 6),
           Expanded(
-            child: Text(
-              text,
-              textDirection: ltr ? TextDirection.ltr : null,
-              textAlign: TextAlign.start,
-              style: TextStyle(color: ink, fontSize: small ? 12.5 : 14),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                text,
+                textDirection: ltr ? TextDirection.ltr : null,
+                style: TextStyle(color: ink, fontSize: small ? 12.5 : 14),
+              ),
             ),
           ),
         ],

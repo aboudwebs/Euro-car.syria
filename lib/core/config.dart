@@ -76,6 +76,23 @@ const List<String> carBrands = <String>[
   'Volkswagen',
 ];
 
+class BrandShowcaseItem {
+  const BrandShowcaseItem({required this.name, required this.assetPath});
+
+  final String name;
+  final String assetPath;
+}
+
+/// The 6 car brands featured on the Home Screen 3x2 grid.
+const List<BrandShowcaseItem> homeBrands = <BrandShowcaseItem>[
+  BrandShowcaseItem(name: 'Mercedes-Benz', assetPath: 'assets/images/brands/mercedes_benz.png'),
+  BrandShowcaseItem(name: 'BMW', assetPath: 'assets/images/brands/bmw.png'),
+  BrandShowcaseItem(name: 'Audi', assetPath: 'assets/images/brands/audi.png'),
+  BrandShowcaseItem(name: 'Range Rover', assetPath: 'assets/images/brands/range_rover.png'),
+  BrandShowcaseItem(name: 'Volkswagen', assetPath: 'assets/images/brands/volkswagen.png'),
+  BrandShowcaseItem(name: 'Jaguar', assetPath: 'assets/images/brands/jaguar.png'),
+];
+
 /// Brands a workshop can pick as its specialty when registering (AVAILABLE_BRANDS in app/login/page.tsx).
 const List<String> specialtyBrands = <String>[
   'Mercedes-Benz',

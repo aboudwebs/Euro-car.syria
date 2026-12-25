@@ -11,25 +11,57 @@ import '../../widgets/tx.dart';
 
 /// The page frame of both auth screens: the glowing backdrop, a scrollable column no wider than 600 px.
 class AuthScaffold extends StatelessWidget {
-  const AuthScaffold({super.key, required this.child});
+  const AuthScaffold({super.key, required this.child, this.footer});
 
   final Widget child;
+  final Widget? footer;
 
   @override
   Widget build(BuildContext context) {
+    final Widget? bottomFooter = footer;
     return AppBackdrop(
       child: Scaffold(
         backgroundColor: Colors.transparent,
         body: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(14, 20, 14, 28),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 600),
-                child: child,
-              ),
-            ),
-          ),
+          child: bottomFooter == null
+              ? Center(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(14, 20, 14, 28),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 600),
+                      child: child,
+                    ),
+                  ),
+                )
+              : LayoutBuilder(
+                  builder: (BuildContext context, BoxConstraints constraints) {
+                    const double verticalPad = 30;
+                    final double minHeight =
+                        (constraints.maxHeight - verticalPad).clamp(0.0, double.infinity);
+                    return SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: 600,
+                            minHeight: minHeight,
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: <Widget>[
+                              child,
+                              Padding(
+                                padding: const EdgeInsets.only(top: 16),
+                                child: bottomFooter,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
         ),
       ),
     );

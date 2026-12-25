@@ -1,0 +1,364 @@
+import 'dart:convert';
+
+import 'package:euro_cars/app.dart';
+import 'package:euro_cars/core/session_store.dart';
+import 'package:euro_cars/screens/catalog/catalog_screen.dart';
+import 'package:euro_cars/screens/home/home_screen.dart';
+import 'package:euro_cars/screens/special/special_request_screen.dart';
+import 'package:euro_cars/screens/workshops/workshops_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'support/fake_server.dart';
+import 'support/fixtures.dart';
+import 'support/memory_store.dart';
+
+Future<void> _loadAppFont() async {
+  try {
+    final FontLoader loader = FontLoader('Tajawal');
+    for (final String name in <String>['Regular', 'Medium', 'Bold', 'ExtraBold', 'Black']) {
+      loader.addFont(rootBundle.load('assets/fonts/Tajawal-$name.ttf'));
+    }
+    await loader.load();
+  } catch (_) {}
+}
+
+void _usePhoneScreen(WidgetTester tester) {
+  tester.view.physicalSize = const Size(1080, 2160);
+  tester.view.devicePixelRatio = 2.75;
+  addTearDown(tester.view.reset);
+}
+
+Future<void> _settle(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pumpAndSettle();
+}
+
+List<Map<String, dynamic>> _fiveParts() {
+  return <Map<String, dynamic>>[
+    ...catalogJson(),
+    <String, dynamic>{
+      'id': 'p4',
+      'name': 'شمعات إشعال',
+      'brand': 'Volkswagen',
+      'pn': 'VW-101',
+      'price': 18,
+      'stock': 8,
+      'model': 'Golf',
+      'years': '2020',
+    },
+    <String, dynamic>{
+      'id': 'p5',
+      'name': 'مصفاة هواء',
+      'brand': 'Jaguar',
+      'pn': 'JG-505',
+      'price': 35,
+      'stock': 4,
+      'model': 'XF',
+      'years': '2021',
+    },
+  ];
+}
+
+List<Map<String, dynamic>> _workshopsPayload() {
+  return <Map<String, dynamic>>[
+    <String, dynamic>{
+      'id': 'w-low',
+      'name': 'ورشة النخبة',
+      'phone': '0981111111',
+      'city': 'دمشق',
+      'completedOrdersCount': 2,
+      'pulledPartsCount': 5,
+      'photos': <Object>[],
+    },
+    <String, dynamic>{
+      'id': 'w-top',
+      'name': 'ورشة القمة',
+      'phone': '0982222222',
+      'city': 'حلب',
+      'completedOrdersCount': 14,
+      'pulledPartsCount': 42,
+      'photos': <Object>[],
+    },
+    <String, dynamic>{
+      'id': 'w-mid',
+      'name': 'ورشة الأمل',
+      'phone': '0983333333',
+      'city': 'حمص',
+      'completedOrdersCount': 7,
+      'pulledPartsCount': 19,
+      'photos': <Object>[],
+    },
+  ];
+}
+
+FakeServer _signedInServer(Map<String, dynamic> account) {
+  return FakeServer()
+    ..reply('GET', '/api/parts', <String, dynamic>{'parts': _fiveParts()})
+    ..reply('GET', '/api/workshops', <String, dynamic>{'workshops': _workshopsPayload()})
+    ..reply('GET', '/api/account/avatar', <String, dynamic>{'error': 'no photo'}, 404)
+    ..reply('GET', '/api/auth', <String, dynamic>{'user': account})
+    ..reply('GET', '/api/orders', <String, dynamic>{'orders': <Object>[]})
+    ..reply('GET', '/api/special-requests', <String, dynamic>{'requests': <Object>[]})
+    ..reply('GET', '/api/notifications', <String, dynamic>{'notifications': <Object>[]})
+    ..reply('GET', '/api/workshop/dashboard', <String, dynamic>{
+      'user': account,
+      'orders': <Object>[],
+      'ledger': <Object>[],
+    });
+}
+
+void main() {
+  setUpAll(_loadAppFont);
+
+  testWidgets('home screen renders all 7 sections, brand logos, sorted workshops, and no redundant labels', (WidgetTester tester) async {
+    _usePhoneScreen(tester);
+    final Map<String, dynamic> account = workshopJson();
+    final FakeServer server = _signedInServer(account);
+    final MemoryStore store = MemoryStore(<String, String>{tokenKey: 'tok-1', userKey: jsonEncode(account)});
+    await tester.pumpWidget(EuroApp(store: store, httpClient: server.client));
+    await _settle(tester);
+
+    // 1. Top header cleanup: logo, user pill, bell, no "متجر اليورو" heading.
+    expect(find.text('اليورو'), findsOneWidget);
+    expect(find.text('متجر اليورو'), findsNothing);
+    expect(find.textContaining('ورشة النور'), findsOneWidget);
+
+    // 2. Hero search card tabs and search button.
+    expect(find.text('اسم/رقم القطعة'), findsOneWidget);
+    expect(find.text('رقم الشاسيه'), findsOneWidget);
+    expect(find.text('الموديل'), findsOneWidget);
+    expect(find.text('بحث'), findsOneWidget);
+
+    // Switching tabs updates placeholder dynamically.
+    await tester.tap(find.text('رقم الشاسيه'));
+    await _settle(tester);
+    expect(find.text('أدخل رقم الشاصيه (VIN) المكون من 17 خانة'), findsOneWidget);
+
+    await tester.tap(find.text('الموديل'));
+    await _settle(tester);
+    final TextField searchField = tester.widget<TextField>(find.byType(TextField).first);
+    expect(searchField.decoration?.hintText, 'أدخل موديل السيارة أو السنة (مثال: E350, 2020)...');
+
+    // 3. Brand intro banner.
+    expect(find.text('تصفح الكتالوج'), findsOneWidget);
+
+    // 4. 3x2 Brands grid (6 official logo images).
+    expect(find.text('الماركات المتوفرة'), findsOneWidget);
+    for (final String asset in <String>[
+      'assets/images/brands/mercedes_benz.png',
+      'assets/images/brands/bmw.png',
+      'assets/images/brands/audi.png',
+      'assets/images/brands/range_rover.png',
+      'assets/images/brands/volkswagen.png',
+      'assets/images/brands/jaguar.png',
+    ]) {
+      expect(
+        find.byWidgetPredicate((Widget w) => w is Image && w.image is AssetImage && (w.image as AssetImage).assetName == asset),
+        findsOneWidget,
+        reason: 'missing brand asset $asset',
+      );
+    }
+
+    Finder homeScrollable() => find.descendant(of: find.byType(HomeScreen), matching: find.byType(Scrollable)).first;
+
+    // 5. Catalog preview (4 items, no redundant hint, solid add-to-cart).
+    await tester.scrollUntilVisible(find.text('مختارات الكتالوج'), 300, scrollable: homeScrollable());
+    expect(find.text('مختارات الكتالوج'), findsOneWidget);
+    expect(find.text('اضغط لعرض التفاصيل والتوافق'), findsNothing);
+    expect(find.text('أضف للسلة'), findsWidgets);
+    await tester.scrollUntilVisible(find.text('عرض المزيد').last, 300, scrollable: homeScrollable());
+    expect(find.text('عرض المزيد'), findsNWidgets(2));
+
+    // Add a part directly from the preview card.
+    await tester.ensureVisible(find.text('أضف للسلة').first);
+    await _settle(tester);
+    await tester.tap(find.text('أضف للسلة').first);
+    await _settle(tester);
+    expect(find.text('1'), findsWidgets);
+
+    // 6. Workshops leaderboard sorted descending by pulledPartsCount with #1, #2, #3 badges.
+    await tester.scrollUntilVisible(find.text('الورشات الأكثر سحباً'), 300, scrollable: homeScrollable());
+    expect(find.text('الورشات الأكثر سحباً'), findsOneWidget);
+    expect(find.text('#1'), findsOneWidget);
+    expect(find.text('#2'), findsOneWidget);
+    expect(find.text('#3'), findsOneWidget);
+    expect(find.text('ورشة القمة'), findsOneWidget);
+    expect(find.text('ورشة الأمل'), findsOneWidget);
+    expect(find.text('ملف الورشة'), findsWidgets);
+
+    // Verify descending order: #1 is left/start of #2 (in RTL, #1 has larger dx than #2).
+    final double xTop = tester.getCenter(find.text('ورشة القمة')).dx;
+    final double xMid = tester.getCenter(find.text('ورشة الأمل')).dx;
+    expect(xTop, greaterThan(xMid));
+
+    // 7. Bottom cards: Special Request & User Guide.
+    await tester.scrollUntilVisible(find.text('ما لقيت القطعة؟'), 300, scrollable: homeScrollable());
+    expect(find.text('ما لقيت القطعة؟'), findsOneWidget);
+    expect(find.text('دليل المستخدم'), findsOneWidget);
+
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('tapping a brand card opens CatalogScreen pre-filtered by that brand', (WidgetTester tester) async {
+    _usePhoneScreen(tester);
+    final Map<String, dynamic> account = workshopJson();
+    final FakeServer server = _signedInServer(account);
+    final MemoryStore store = MemoryStore(<String, String>{tokenKey: 'tok-1', userKey: jsonEncode(account)});
+    await tester.pumpWidget(EuroApp(store: store, httpClient: server.client));
+    await _settle(tester);
+
+    final Finder jaguarCard = find.bySemanticsLabel('Jaguar');
+    await tester.ensureVisible(jaguarCard);
+    await tester.tap(jaguarCard);
+    await _settle(tester);
+
+    expect(find.byType(CatalogScreen), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(CatalogScreen), matching: find.text('مصفاة هواء')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: find.byType(CatalogScreen), matching: find.text('فلتر زيت')),
+      findsNothing,
+    );
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('hero search, user pill, workshop profile, special request and user guide navigate cleanly', (WidgetTester tester) async {
+    _usePhoneScreen(tester);
+    final Map<String, dynamic> account = workshopJson();
+    final FakeServer server = _signedInServer(account);
+    final MemoryStore store = MemoryStore(<String, String>{tokenKey: 'tok-1', userKey: jsonEncode(account)});
+    await tester.pumpWidget(EuroApp(store: store, httpClient: server.client));
+    await _settle(tester);
+
+    Finder homeScrollable() => find.descendant(of: find.byType(HomeScreen), matching: find.byType(Scrollable)).first;
+
+    // Hero search navigates to filtered CatalogScreen.
+    await tester.enterText(find.byType(TextField).first, 'Golf');
+    await tester.tap(find.text('بحث'));
+    await _settle(tester);
+    expect(find.byType(CatalogScreen), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(CatalogScreen), matching: find.text('شمعات إشعال')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: find.byType(CatalogScreen), matching: find.text('فلتر زيت')),
+      findsNothing,
+    );
+
+    // Back to Home.
+    await tester.tap(find.byType(BackButton));
+    await _settle(tester);
+    expect(find.byType(CatalogScreen), findsNothing);
+    expect(find.byType(HomeScreen), findsOneWidget);
+
+    // Open Workshop Details from leaderboard.
+    await tester.scrollUntilVisible(find.text('ما لقيت القطعة؟'), 300, scrollable: homeScrollable());
+    await tester.ensureVisible(find.text('ملف الورشة').first);
+    await tester.tap(find.text('ملف الورشة').first);
+    await _settle(tester);
+    expect(find.byType(WorkshopDetailsScreen), findsOneWidget);
+    await tester.tap(find.byType(BackButton));
+    await _settle(tester);
+
+    // Open User Guide modal.
+    await tester.scrollUntilVisible(find.text('دليل المستخدم'), 300, scrollable: homeScrollable());
+    await tester.ensureVisible(find.text('دليل المستخدم'));
+    await tester.tap(find.text('دليل المستخدم'));
+    await _settle(tester);
+    expect(find.text('خطوات سريعة لاستخدام تطبيق اليورو'), findsOneWidget);
+    Navigator.of(tester.element(find.text('خطوات سريعة لاستخدام تطبيق اليورو'))).pop();
+    await _settle(tester);
+
+    // Open Special Request from highlighted bottom card.
+    await tester.ensureVisible(find.text('ما لقيت القطعة؟'));
+    await tester.tap(find.text('ما لقيت القطعة؟'));
+    await _settle(tester);
+    expect(find.byType(SpecialRequestScreen), findsOneWidget);
+    await tester.tap(find.byType(BackButton));
+    await _settle(tester);
+
+    // Tap top header user pill to jump straight to Account ("حسابي").
+    await tester.tap(find.textContaining('ورشة النور'));
+    await _settle(tester);
+    expect(find.text('إدارة بيانات حسابك وإعدادات التطبيق'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('UI/UX polish: 5-tab bar, compact workshop dashboard grid, transparent Workshops header, RTL phone alignment, and guest catalog CTA', (WidgetTester tester) async {
+    _usePhoneScreen(tester);
+    final Map<String, dynamic> account = workshopJson(debtLimit: 1000, debtBalance: 250);
+    final FakeServer server = _signedInServer(account);
+    final MemoryStore store = MemoryStore(<String, String>{tokenKey: 'tok-1', userKey: jsonEncode(account)});
+    await tester.pumpWidget(EuroApp(store: store, httpClient: server.client));
+    await _settle(tester);
+
+    // 1. Bottom bar has 5 tabs, no حسابي, and الورشات instead of ورشات الصيانة.
+    final NavigationBar nav = tester.widget<NavigationBar>(find.byType(NavigationBar));
+    expect(nav.destinations, hasLength(5));
+    expect(find.descendant(of: find.byType(NavigationBar), matching: find.text('حسابي')), findsNothing);
+    expect(find.descendant(of: find.byType(NavigationBar), matching: find.text('الورشات')), findsOneWidget);
+
+    // 2. Workshop dashboard renders the 3 financial cards in one horizontal row above the fold.
+    await tester.tap(find.text('لوحتي').last);
+    await _settle(tester);
+    expect(find.text('رصيد الكاش باك'), findsOneWidget);
+    expect(find.text('الدين المستحق'), findsOneWidget);
+    expect(find.text('سقف دفتر الدين'), findsOneWidget);
+    final double yCashback = tester.getCenter(find.text('رصيد الكاش باك')).dy;
+    final double yDebt = tester.getCenter(find.text('الدين المستحق')).dy;
+    final double yLimit = tester.getCenter(find.text('سقف دفتر الدين')).dy;
+    expect((yCashback - yDebt).abs(), lessThan(8));
+    expect((yDebt - yLimit).abs(), lessThan(8));
+
+    // 3. Workshops screen uses transparent TabHeader (no AppBar block) with Bold 24px title.
+    await tester.tap(find.text('الورشات').last);
+    await _settle(tester);
+    expect(find.byType(AppBar), findsNothing);
+    final Text workshopsTitle = tester.widget<Text>(find.text('ورشات الصيانة'));
+    expect(workshopsTitle.style?.fontSize, 24);
+    expect(workshopsTitle.style?.fontWeight, FontWeight.w700);
+
+    // 4. Profile screen aligns phone number right-aligned next to its icon (same right edge as city).
+    await tester.tap(find.byIcon(Icons.how_to_reg_outlined));
+    await _settle(tester);
+    final double phoneRight = tester.getTopRight(find.text('0982026134')).dx;
+    final double cityRight = tester.getTopRight(find.text('حلب')).dx;
+    expect((phoneRight - cityRight).abs(), lessThan(4));
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('guest tapping primary CTA on full catalog card opens login flow', (WidgetTester tester) async {
+    _usePhoneScreen(tester);
+    final FakeServer server = FakeServer()
+      ..reply('GET', '/api/parts', <String, dynamic>{'parts': _fiveParts()})
+      ..reply('GET', '/api/workshops', <String, dynamic>{'workshops': <Object>[]});
+    await tester.pumpWidget(EuroApp(store: MemoryStore(<String, String>{'euro_intro_seen_v1': '1'}), httpClient: server.client));
+    await _settle(tester);
+
+    await tester.tap(find.text('متابعة كضيف — تصفح الكتالوج فقط'));
+    await _settle(tester);
+
+    await tester.tap(find.text('تصفح الكتالوج'));
+    await _settle(tester);
+
+    expect(find.byType(CatalogScreen), findsOneWidget);
+    expect(find.text('اضغط لعرض التفاصيل والتوافق'), findsNothing);
+    expect(find.text('تسجيل الدخول للشراء'), findsNothing);
+
+    await tester.tap(find.descendant(of: find.byType(CatalogScreen), matching: find.text('أضف للسلة')).first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.text('أهلاً بك في Euro Parts'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+}

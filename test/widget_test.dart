@@ -11,6 +11,7 @@ import 'package:euro_cars/widgets/inputs.dart' show PrimaryButton, SecondaryButt
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 
 import 'support/fake_server.dart';
 import 'support/fixtures.dart';
@@ -39,7 +40,19 @@ void usePhoneScreen(WidgetTester tester) {
 
 Future<void> settle(WidgetTester tester) async {
   await tester.pump();
-  await tester.pump(const Duration(milliseconds: 400));
+  await tester.pump(const Duration(milliseconds: 450));
+}
+
+/// Pumps the app through the 1.9s cold-launch animated splash and its cross-fade transition.
+Future<void> launchApp(
+  WidgetTester tester, {
+  required SessionStore store,
+  required http.Client httpClient,
+}) async {
+  await tester.pumpWidget(EuroApp(store: store, httpClient: httpClient));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 2000));
+  await tester.pump(const Duration(milliseconds: 700));
 }
 
 Future<void> chooseAccountType(WidgetTester tester, {String role = 'workshop'}) async {
@@ -81,8 +94,7 @@ void main() {
     testWidgets('shows four intro pages and skip opens authentication', (WidgetTester tester) async {
       usePhoneScreen(tester);
       final MemoryStore store = MemoryStore();
-      await tester.pumpWidget(EuroApp(store: store, httpClient: FakeServer().client));
-      await settle(tester);
+      await launchApp(tester, store: store, httpClient: FakeServer().client);
 
       expect(find.text('كل القطع بمكان واحد'), findsOneWidget);
       expect(find.text('التالي'), findsOneWidget);
@@ -93,22 +105,29 @@ void main() {
       expect(find.text('نتائج أدق لسيارتك'), findsOneWidget);
 
       await tester.tap(find.text('تخطي'));
-      await settle(tester);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 700));
       expect(find.text('أهلاً بك في Euro Parts'), findsOneWidget);
       expect(await store.read('euro_intro_seen_v1'), '1');
     });
   });
 
   group('signed out', () {
-    testWidgets('shows a spinner while the saved session is read, then the sign-in screen', (WidgetTester tester) async {
+    testWidgets('shows the animated splash while launching, then transitions to the welcome screen', (WidgetTester tester) async {
       usePhoneScreen(tester);
       await tester.pumpWidget(EuroApp(store: MemoryStore(<String, String>{'euro_intro_seen_v1': '1'}), httpClient: FakeServer().client));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 1500));
 
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.text('E'), findsOneWidget);
+      expect(find.text('U'), findsOneWidget);
+      expect(find.text('R'), findsOneWidget);
+      expect(find.text('O'), findsOneWidget);
+      expect(find.text('قطع غيار سيارتك بمكان واحد'), findsOneWidget);
 
-      await settle(tester);
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 700));
 
-      expect(find.byType(CircularProgressIndicator), findsNothing);
       expect(find.text('أهلاً بك في Euro Parts'), findsOneWidget);
       expect(find.text('اختر نوع حسابك للمتابعة'), findsOneWidget);
       expect(find.text('متابعة كضيف — تصفح الكتالوج فقط'), findsOneWidget);
@@ -116,8 +135,7 @@ void main() {
 
     testWidgets('welcome screen uses the original EURO icon above the English app name', (WidgetTester tester) async {
       usePhoneScreen(tester);
-      await tester.pumpWidget(EuroApp(store: MemoryStore(<String, String>{'euro_intro_seen_v1': '1'}), httpClient: FakeServer().client));
-      await settle(tester);
+      await launchApp(tester, store: MemoryStore(<String, String>{'euro_intro_seen_v1': '1'}), httpClient: FakeServer().client);
 
       expect(find.byWidgetPredicate((Widget widget) =>
         widget is Image && widget.image is AssetImage &&
@@ -128,8 +146,7 @@ void main() {
 
     testWidgets('independent customer login uses phone/password or Google without requiring a phone', (WidgetTester tester) async {
       usePhoneScreen(tester);
-      await tester.pumpWidget(EuroApp(store: MemoryStore(<String, String>{'euro_intro_seen_v1': '1'}), httpClient: FakeServer().client));
-      await settle(tester);
+      await launchApp(tester, store: MemoryStore(<String, String>{'euro_intro_seen_v1': '1'}), httpClient: FakeServer().client);
 
       await openLoginFromRegistration(tester, role: 'customer');
 
@@ -143,8 +160,7 @@ void main() {
 
     testWidgets('independent customer registration does not require a phone or SMS code', (WidgetTester tester) async {
       usePhoneScreen(tester);
-      await tester.pumpWidget(EuroApp(store: MemoryStore(<String, String>{'euro_intro_seen_v1': '1'}), httpClient: FakeServer().client));
-      await settle(tester);
+      await launchApp(tester, store: MemoryStore(<String, String>{'euro_intro_seen_v1': '1'}), httpClient: FakeServer().client);
 
       await chooseAccountType(tester, role: 'customer');
 
@@ -159,8 +175,7 @@ void main() {
 
     testWidgets('registration keeps the account type selected on the welcome screen', (WidgetTester tester) async {
       usePhoneScreen(tester);
-      await tester.pumpWidget(EuroApp(store: MemoryStore(<String, String>{'euro_intro_seen_v1': '1'}), httpClient: FakeServer().client));
-      await settle(tester);
+      await launchApp(tester, store: MemoryStore(<String, String>{'euro_intro_seen_v1': '1'}), httpClient: FakeServer().client);
 
       await chooseAccountType(tester);
 
@@ -178,8 +193,7 @@ void main() {
     testWidgets('an empty form is rejected before any request is sent', (WidgetTester tester) async {
       usePhoneScreen(tester);
       final FakeServer server = FakeServer();
-      await tester.pumpWidget(EuroApp(store: MemoryStore(<String, String>{'euro_intro_seen_v1': '1'}), httpClient: server.client));
-      await settle(tester);
+      await launchApp(tester, store: MemoryStore(<String, String>{'euro_intro_seen_v1': '1'}), httpClient: server.client);
 
       await openLoginFromRegistration(tester);
 
@@ -195,8 +209,7 @@ void main() {
       usePhoneScreen(tester);
       final FakeServer server = FakeServer()
         ..reply('POST', '/api/auth', <String, dynamic>{'error': 'بيانات الدخول غير صحيحة'}, 401);
-      await tester.pumpWidget(EuroApp(store: MemoryStore(<String, String>{'euro_intro_seen_v1': '1'}), httpClient: server.client));
-      await settle(tester);
+      await launchApp(tester, store: MemoryStore(<String, String>{'euro_intro_seen_v1': '1'}), httpClient: server.client);
 
       await openLoginFromRegistration(tester);
       await tester.enterText(find.byType(TextField).at(0), '0982026134');
@@ -214,8 +227,7 @@ void main() {
     testWidgets('forgot password opens the SMS recovery page and asks for the number first', (WidgetTester tester) async {
       usePhoneScreen(tester);
       final FakeServer server = FakeServer();
-      await tester.pumpWidget(EuroApp(store: MemoryStore(<String, String>{'euro_intro_seen_v1': '1'}), httpClient: server.client));
-      await settle(tester);
+      await launchApp(tester, store: MemoryStore(<String, String>{'euro_intro_seen_v1': '1'}), httpClient: server.client);
 
       await openLoginFromRegistration(tester);
       await tester.ensureVisible(find.text('نسيت كلمة المرور؟'));
@@ -234,8 +246,7 @@ void main() {
 
     testWidgets('the registration screen opens from the sign-in screen', (WidgetTester tester) async {
       usePhoneScreen(tester);
-      await tester.pumpWidget(EuroApp(store: MemoryStore(<String, String>{'euro_intro_seen_v1': '1'}), httpClient: FakeServer().client));
-      await settle(tester);
+      await launchApp(tester, store: MemoryStore(<String, String>{'euro_intro_seen_v1': '1'}), httpClient: FakeServer().client);
 
       await chooseAccountType(tester);
       final Finder loginLink = find.text('لديك حساب؟ تسجيل الدخول');
@@ -251,22 +262,28 @@ void main() {
   });
 
   group('guest catalog', () {
-    testWidgets('guest can browse parts but sees no account tabs or purchase actions', (WidgetTester tester) async {
+    testWidgets('guest can browse parts on the redesigned home screen without account tabs or purchase actions', (WidgetTester tester) async {
       usePhoneScreen(tester);
       final FakeServer server = FakeServer()
-        ..reply('GET', '/api/parts', <String, dynamic>{'parts': catalogJson()});
-      await tester.pumpWidget(EuroApp(store: MemoryStore(<String, String>{'euro_intro_seen_v1': '1'}), httpClient: server.client));
-      await settle(tester);
+        ..reply('GET', '/api/parts', <String, dynamic>{'parts': catalogJson()})
+        ..reply('GET', '/api/workshops', <String, dynamic>{'workshops': <Object>[]});
+      await launchApp(tester, store: MemoryStore(<String, String>{'euro_intro_seen_v1': '1'}), httpClient: server.client);
 
       await tester.tap(find.text('متابعة كضيف — تصفح الكتالوج فقط'));
       await settle(tester);
 
-      expect(find.text('متجر اليورو'), findsOneWidget);
+      expect(find.text('متجر اليورو'), findsNothing);
+      expect(find.text('تصفح الكتالوج'), findsOneWidget);
+      expect(find.text('الماركات المتوفرة'), findsOneWidget);
       expect(find.text('السلة'), findsNothing);
       expect(find.text('طلباتي'), findsNothing);
       expect(find.text('لوحتي'), findsNothing);
+      await tester.scrollUntilVisible(find.text('مختارات الكتالوج'), 300, scrollable: find.byType(Scrollable).first);
+      expect(find.text('مختارات الكتالوج'), findsOneWidget);
       expect(find.text('فلتر زيت'), findsWidgets);
-      expect(find.text('تسجيل الدخول للشراء'), findsWidgets);
+      expect(find.text('أضف للسلة'), findsWidgets);
+      expect(find.text('تسجيل الدخول للشراء'), findsNothing);
+      expect(find.text('اضغط لعرض التفاصيل والتوافق'), findsNothing);
       expect(server.requestsTo('GET', '/api/parts'), hasLength(1));
       expect(server.requests.where((request) => request.method != 'GET'), isEmpty);
 
@@ -278,6 +295,7 @@ void main() {
     FakeServer serverFor(Map<String, dynamic> account) {
       return FakeServer()
         ..reply('GET', '/api/parts', <String, dynamic>{'parts': catalogJson()})
+        ..reply('GET', '/api/workshops', <String, dynamic>{'workshops': <Object>[]})
         ..reply('GET', '/api/account/avatar', <String, dynamic>{'error': 'no photo'}, 404)
         ..reply('GET', '/api/auth', <String, dynamic>{'user': account})
         ..reply('GET', '/api/orders', <String, dynamic>{'orders': <Object>[]})
@@ -299,7 +317,7 @@ void main() {
     }
 
     Future<void> openEveryTab(WidgetTester tester) async {
-      for (final String label in <String>['السلة', 'طلباتي', 'لوحتي', 'حسابي', 'الكتالوج']) {
+      for (final String label in <String>['السلة', 'طلباتي', 'لوحتي', 'الورشات', 'الرئيسية']) {
         await tester.tap(find.text(label).last);
         await settle(tester);
         expect(tester.takeException(), isNull, reason: 'tab $label');
@@ -311,10 +329,9 @@ void main() {
       final Map<String, dynamic> account = workshopJson();
       final FakeServer server = serverFor(account);
       final MemoryStore store = MemoryStore(<String, String>{tokenKey: 'tok-1', userKey: jsonEncode(account)});
-      await tester.pumpWidget(EuroApp(store: store, httpClient: server.client));
-      await settle(tester);
+      await launchApp(tester, store: store, httpClient: server.client);
 
-      await tester.tap(find.text('حسابي').last);
+      await tester.tap(find.byIcon(Icons.how_to_reg_outlined));
       await settle(tester);
 
       for (final String title in <String>['العملة', 'اللغة', 'بيانات الحساب', 'عناويني', 'مركباتي']) {
@@ -341,13 +358,17 @@ void main() {
           tokenKey: 'tok-1',
           userKey: jsonEncode(account),
         });
-        await tester.pumpWidget(EuroApp(store: store, httpClient: server.client));
-        await settle(tester);
+        await launchApp(tester, store: store, httpClient: server.client);
 
         expect(find.byType(NavigationBar), findsOneWidget);
-        for (final String label in <String>['الكتالوج', 'السلة', 'طلباتي', 'لوحتي', 'حسابي']) {
+        expect(
+          find.descendant(of: find.byType(NavigationBar), matching: find.text('حسابي')),
+          findsNothing,
+        );
+        for (final String label in <String>['الرئيسية', 'السلة', 'طلباتي', 'لوحتي', 'الورشات']) {
           expect(find.text(label), findsWidgets, reason: label);
         }
+        await tester.scrollUntilVisible(find.text('مختارات الكتالوج'), 300, scrollable: find.byType(Scrollable).first);
         expect(find.text('فلتر زيت'), findsWidgets);
 
         await openEveryTab(tester);
@@ -379,13 +400,11 @@ void main() {
           ],
         });
       final MemoryStore store = MemoryStore(<String, String>{tokenKey: 'tok-1', userKey: jsonEncode(account)});
-      await tester.pumpWidget(EuroApp(store: store, httpClient: server.client));
-      await settle(tester);
+      await launchApp(tester, store: store, httpClient: server.client);
 
-      final Finder workshopsTab = find.byIcon(Icons.handyman_outlined);
-      await tester.ensureVisible(workshopsTab);
-      await tester.tap(workshopsTab);
-      await tester.pumpAndSettle();
+      await tester.tap(find.text('الورشات').last);
+      await settle(tester);
+      expect(find.text('ورشات الصيانة'), findsOneWidget);
       expect(find.text('ورشة تجريبية'), findsOneWidget);
       expect(find.text('تفاصيل الورشة'), findsOneWidget);
 
@@ -425,8 +444,7 @@ void main() {
           'commissions': <String, dynamic>{'available': 0, 'held': 0, 'paid': 0, 'total': 0},
         });
       final MemoryStore store = MemoryStore(<String, String>{tokenKey: 'tok-1', userKey: jsonEncode(account)});
-      await tester.pumpWidget(EuroApp(store: store, httpClient: server.client));
-      await settle(tester);
+      await launchApp(tester, store: store, httpClient: server.client);
 
       await tester.tap(find.text('لوحتي').last);
       await settle(tester);
@@ -445,8 +463,7 @@ void main() {
       final Map<String, dynamic> account = marketerJson();
       final FakeServer server = serverFor(account);
       final MemoryStore store = MemoryStore(<String, String>{tokenKey: 'tok-1', userKey: jsonEncode(account)});
-      await tester.pumpWidget(EuroApp(store: store, httpClient: server.client));
-      await settle(tester);
+      await launchApp(tester, store: store, httpClient: server.client);
 
       await tester.tap(find.text('لوحتي').last);
       await settle(tester);
@@ -463,7 +480,7 @@ void main() {
     Finder accountDataList() => find.descendant(of: find.byType(AccountDataScreen), matching: find.byType(Scrollable)).first;
 
     Future<void> openAccountDataPage(WidgetTester tester) async {
-      await tester.tap(find.text('حسابي').last);
+      await tester.tap(find.byIcon(Icons.how_to_reg_outlined));
       await settle(tester);
       await tester.scrollUntilVisible(find.text('بيانات الحساب'), 300, scrollable: find.byType(Scrollable).first);
       await tester.tap(find.text('بيانات الحساب'));
@@ -475,8 +492,7 @@ void main() {
       final Map<String, dynamic> account = <String, dynamic>{...marketerJson(), 'phone': null, 'has_password': false, 'phone_verified': false};
       final FakeServer server = serverFor(account);
       final MemoryStore store = MemoryStore(<String, String>{tokenKey: 'tok-1', userKey: jsonEncode(account)});
-      await tester.pumpWidget(EuroApp(store: store, httpClient: server.client));
-      await settle(tester);
+      await launchApp(tester, store: store, httpClient: server.client);
 
       await openAccountDataPage(tester);
 
@@ -495,8 +511,7 @@ void main() {
       final Map<String, dynamic> account = workshopJson();
       final FakeServer server = serverFor(account);
       final MemoryStore store = MemoryStore(<String, String>{tokenKey: 'tok-1', userKey: jsonEncode(account)});
-      await tester.pumpWidget(EuroApp(store: store, httpClient: server.client));
-      await settle(tester);
+      await launchApp(tester, store: store, httpClient: server.client);
 
       await openAccountDataPage(tester);
 

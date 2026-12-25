@@ -42,6 +42,7 @@ flutter:
 
   assets:
     - assets/images/
+    - assets/images/brands/
     - branding/icon_1024.png
 
   # Tajawal (SIL Open Font License 1.1, see assets/fonts/OFL.txt) - the same Arabic family the web app uses.

@@ -25,8 +25,10 @@ class UnifiedAuthScreen extends StatefulWidget {
 
 enum _Mode { welcome, login, register, registerOtp }
 
-class _UnifiedAuthScreenState extends State<UnifiedAuthScreen> {
+class _UnifiedAuthScreenState extends State<UnifiedAuthScreen>
+    with SingleTickerProviderStateMixin {
   late final FirebaseIdentityService _firebase = FirebaseIdentityService();
+  late final AnimationController _welcomeController;
   final _phone = TextEditingController();
   final _oldPassword = TextEditingController();
   final _password = TextEditingController();
@@ -51,16 +53,24 @@ class _UnifiedAuthScreenState extends State<UnifiedAuthScreen> {
   @override
   void initState() {
     super.initState();
+    _welcomeController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 660),
+    );
     final referral = widget.initialReferral;
     if (referral?.isSigned == true) {
       _signedReferral = referral;
       _referral.text = referral!.code;
       _mode = _Mode.register;
+      _welcomeController.value = 1.0;
+    } else {
+      _welcomeController.forward();
     }
   }
 
   @override
   void dispose() {
+    _welcomeController.dispose();
     for (final controller in [_phone, _oldPassword, _password, _name, _license, _city, _spec, _referral, _otp]) {
       controller.dispose();
     }
@@ -88,6 +98,9 @@ class _UnifiedAuthScreenState extends State<UnifiedAuthScreen> {
       _registrationFromLogin = false;
       _firebaseAttemptStarted = false;
     });
+    if (mode == _Mode.welcome) {
+      _welcomeController.forward(from: 0.0);
+    }
   }
 
   String _firebaseError(FirebaseAuthException error) {
@@ -335,56 +348,80 @@ class _UnifiedAuthScreenState extends State<UnifiedAuthScreen> {
   Widget build(BuildContext context) {
     final p = Palette.of(context);
     return AuthScaffold(
+      footer: Text(
+        'Euro Parts · قطع غيار السيارات الأوروبية',
+        textAlign: TextAlign.center,
+        style: TextStyle(color: p.muted, fontSize: 11.5, fontWeight: FontWeight.w500),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Semantics(
             image: true,
             label: 'شعار Euro Parts',
             child: Center(
-              child: Container(
-                width: 96,
-                height: 96,
-                padding: const EdgeInsets.all(13),
+              child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: p.panel,
-                  borderRadius: BorderRadius.circular(28),
-                  border: Border.all(color: p.line),
-                  boxShadow: p.cardShadow,
+                  borderRadius: BorderRadius.circular(20),
+                  boxShadow: <BoxShadow>[
+                    BoxShadow(
+                      color: p.accent.withValues(alpha: p.isDark ? 0.24 : 0.16),
+                      blurRadius: 24,
+                      offset: const Offset(0, 8),
+                    ),
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: p.isDark ? 0.45 : 0.12),
+                      blurRadius: 14,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
                 ),
-                child: Image.asset(
-                  'branding/icon_1024.png',
-                  fit: BoxFit.contain,
-                  filterQuality: FilterQuality.high,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(20),
+                  child: Image.asset(
+                    'branding/icon_1024.png',
+                    width: 88,
+                    height: 88,
+                    fit: BoxFit.cover,
+                    filterQuality: FilterQuality.high,
+                  ),
                 ),
               ),
             ),
           ),
-          const SizedBox(height: 7),
-          Text('EURO PARTS', textAlign: TextAlign.center,
-              style: TextStyle(color: p.primary, fontSize: 13, fontWeight: FontWeight.w800, letterSpacing: 1.8)),
-          const SizedBox(height: 7),
+          const SizedBox(height: 12),
           Text(
-            _mode == _Mode.login ? 'أهلاً بعودتك' :
-            _mode == _Mode.registerOtp ? 'تحقق من رقم هاتفك' :
-            _mode == _Mode.register ? 'أنشئ حسابك وابدأ الآن' : 'قطع غيار سيارتك بمكان واحد',
+            'EURO PARTS',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: p.primary, fontSize: 13, fontWeight: FontWeight.w800, letterSpacing: 1.8),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            _mode == _Mode.login
+                ? 'أهلاً بعودتك'
+                : _mode == _Mode.registerOtp
+                    ? 'تحقق من رقم هاتفك'
+                    : _mode == _Mode.register
+                        ? 'أنشئ حسابك وابدأ الآن'
+                        : 'قطع غيار سيارتك بمكان واحد',
             textAlign: TextAlign.center,
             style: TextStyle(color: p.text, fontSize: 23, fontWeight: FontWeight.w900, height: 1.2),
           ),
           const SizedBox(height: 5),
           Text(
-            _mode == _Mode.login ? 'سجّل الدخول للمتابعة إلى حسابك' :
-            _mode == _Mode.registerOtp ? 'خطوة أخيرة لتفعيل حسابك بأمان' :
-            _mode == _Mode.register ? 'اختر بياناتك المناسبة لنوع الحساب' : 'اختر نوع حسابك للمتابعة',
+            _mode == _Mode.login
+                ? 'سجّل الدخول للمتابعة إلى حسابك'
+                : _mode == _Mode.registerOtp
+                    ? 'خطوة أخيرة لتفعيل حسابك بأمان'
+                    : _mode == _Mode.register
+                        ? 'اختر بياناتك المناسبة لنوع الحساب'
+                        : 'اختر نوع حسابك للمتابعة',
             textAlign: TextAlign.center,
             style: TextStyle(color: p.muted, fontSize: 13, height: 1.5),
           ),
-          if (_mode == _Mode.welcome)
-            SizedBox(height: MediaQuery.sizeOf(context).height * 0.16)
-          else
-            const SizedBox(height: 22),
-          if (_mode == _Mode.welcome) _welcome(),
+          const SizedBox(height: 22),
+          if (_mode == _Mode.welcome) _welcome(p),
           if (_mode == _Mode.login) _login(),
           if (_mode == _Mode.register) _register(p),
           if (_mode == _Mode.registerOtp) _registrationOtp(p),
@@ -402,9 +439,6 @@ class _UnifiedAuthScreenState extends State<UnifiedAuthScreen> {
           ],
           if (_mode != _Mode.welcome)
             TextButton(onPressed: _busy ? null : () => _modeTo(_Mode.welcome), child: const Text('العودة للبداية')),
-          const SizedBox(height: 8),
-          Text('Euro Parts • قطع غيار السيارات الأوروبية', textAlign: TextAlign.center,
-              style: TextStyle(color: p.muted, fontSize: 11)),
         ],
       ),
     );
@@ -421,50 +455,169 @@ class _UnifiedAuthScreenState extends State<UnifiedAuthScreen> {
     });
   }
 
-  Widget _welcome() => AuthFormCard(
-    title: 'أهلاً بك في Euro Parts',
-    children: [
-      const SizedBox(height: 18),
-      OutlinedButton.icon(
-        onPressed: _busy ? null : () => _selectAccountType('workshop'),
-        icon: const Icon(Icons.business_rounded),
-        label: const Text('شركة / ورشة'),
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size.fromHeight(54),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+  Widget _welcome(Palette p) {
+    return AuthFormCard(
+      title: 'أهلاً بك في Euro Parts',
+      children: [
+        _welcomeRoleCard(
+          p: p,
+          index: 0,
+          role: 'workshop',
+          icon: Icons.business_rounded,
+          title: 'شركة / ورشة',
+          subtitle: 'أسعار الجملة، دفتر دين، وكاش باك خاص للورشات',
+        ),
+        const SizedBox(height: 10),
+        _welcomeRoleCard(
+          p: p,
+          index: 1,
+          role: 'marketer',
+          icon: Icons.campaign_rounded,
+          title: 'مسوّق',
+          subtitle: 'عمولات ومبيعات مخصصة للمسوقين المعتمدين',
+        ),
+        const SizedBox(height: 10),
+        _welcomeRoleCard(
+          p: p,
+          index: 2,
+          role: 'customer',
+          icon: Icons.person_rounded,
+          title: 'عميل',
+          subtitle: 'تصفح وشراء قطع الغيار الأصلية بسهولة',
+        ),
+        const SizedBox(height: 14),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: _busy ? null : AppScope.read(context).startGuestSession,
+            icon: Icon(Icons.storefront_outlined, size: 19, color: p.primary),
+            label: Text(
+              'متابعة كضيف — تصفح الكتالوج فقط',
+              style: TextStyle(color: p.text, fontWeight: FontWeight.w700, fontSize: 13.5),
+            ),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(48),
+              backgroundColor: p.isDark ? p.glass1 : p.bg.withValues(alpha: 0.72),
+              side: BorderSide(color: p.lineStrong.withValues(alpha: 0.85)),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _welcomeRoleCard({
+    required Palette p,
+    required int index,
+    required String role,
+    required IconData icon,
+    required String title,
+    required String subtitle,
+  }) {
+    final double start = index * 0.14;
+    final double end = (0.58 + index * 0.14).clamp(0.0, 1.0);
+    final Animation<double> anim = CurvedAnimation(
+      parent: _welcomeController,
+      curve: Interval(start, end, curve: Curves.easeOutCubic),
+    );
+    final bool isRtl = Directionality.of(context) == TextDirection.rtl;
+
+    return AnimatedBuilder(
+      animation: anim,
+      builder: (BuildContext context, Widget? child) {
+        final double t = anim.value;
+        return Opacity(
+          opacity: t.clamp(0.0, 1.0),
+          child: Transform.translate(
+            offset: Offset(0, 18 * (1.0 - t)),
+            child: child,
+          ),
+        );
+      },
+      child: Semantics(
+        button: true,
+        label: '$title، $subtitle',
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: p.isDark ? p.glass2 : p.panel,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: p.line),
+            boxShadow: p.isDark
+                ? null
+                : const <BoxShadow>[
+                    BoxShadow(color: Color(0x0D0F172A), blurRadius: 12, offset: Offset(0, 4)),
+                  ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                onTap: _busy ? null : () => _selectAccountType(role),
+                borderRadius: BorderRadius.circular(16),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                  child: Row(
+                    children: <Widget>[
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: p.primary.withValues(alpha: p.isDark ? 0.18 : 0.10),
+                          borderRadius: BorderRadius.circular(13),
+                        ),
+                        child: Icon(icon, size: 22, color: p.primary),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            Text(
+                              title,
+                              style: TextStyle(
+                                color: p.text,
+                                fontSize: 15.5,
+                                fontWeight: FontWeight.w800,
+                                height: 1.25,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: AlignmentDirectional.centerStart,
+                              child: Text(
+                                subtitle,
+                                maxLines: 1,
+                                style: TextStyle(
+                                  color: p.muted,
+                                  fontSize: 12,
+                                  height: 1.35,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Icon(
+                        isRtl ? Icons.chevron_left_rounded : Icons.chevron_right_rounded,
+                        size: 22,
+                        color: p.muted,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
-      const SizedBox(height: 10),
-      OutlinedButton.icon(
-        onPressed: _busy ? null : () => _selectAccountType('marketer'),
-        icon: const Icon(Icons.campaign_rounded),
-        label: const Text('مسوّق'),
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size.fromHeight(54),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
-        ),
-      ),
-      const SizedBox(height: 10),
-      OutlinedButton.icon(
-        onPressed: _busy ? null : () => _selectAccountType('customer'),
-        icon: const Icon(Icons.person_rounded),
-        label: const Text('عميل'),
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size.fromHeight(54),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
-        ),
-      ),
-      const SizedBox(height: 12),
-      TextButton.icon(
-        onPressed: AppScope.read(context).startGuestSession,
-        icon: const Icon(Icons.storefront_outlined),
-        label: const Text('متابعة كضيف — تصفح الكتالوج فقط'),
-      ),
-    ],
-  );
+    );
+  }
 
   String get _accountTypeLabel => switch (_role) {
     'workshop' => 'شركة / ورشة',

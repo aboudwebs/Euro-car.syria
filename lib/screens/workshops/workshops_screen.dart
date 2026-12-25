@@ -3,8 +3,10 @@ import 'package:geolocator/geolocator.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/api_client.dart';
+import '../../core/i18n.dart';
 import '../../state/app_state.dart';
 import '../../theme/palette.dart';
+import '../home/tab_header.dart';
 
 class WorkshopsScreen extends StatefulWidget {
   const WorkshopsScreen({super.key});
@@ -121,85 +123,130 @@ class WorkshopDirectoryItemsScreenState extends State<WorkshopsScreen> {
   Widget build(BuildContext context) {
     final Palette p = Palette.of(context);
     final List<WorkshopDirectoryItem> shown = _filtered;
-    return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: AppBar(title: const Text('ورشات الصيانة')),
-      body: SafeArea(
-        child: Column(
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 18, 18, 10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text('اعثر على ورشة وتواصل معها مباشرة', style: TextStyle(color: p.muted, fontSize: 13)),
-                  const SizedBox(height: 14),
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      onPressed: _locationBusy ? null : (_myPosition == null ? _findNearby : () => setState(() { _myPosition = null; })),
-                      icon: _locationBusy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : Icon(_myPosition == null ? Icons.my_location_rounded : Icons.location_disabled_outlined),
-                      label: Text(_locationBusy ? 'جارٍ تحديد موقعك...' : _myPosition == null ? 'اعرض الورشات الأقرب إليّ' : 'إلغاء ترتيب الأقرب'),
-                    ),
-                  ),
-                  if (_myPosition != null) Padding(padding: const EdgeInsets.only(top: 5), child: Text('تم ترتيب الورشات حسب المسافة من موقعك.', style: TextStyle(color: p.muted, fontSize: 11))),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: _search,
-                    onChanged: (_) => setState(() {}),
-                    textDirection: TextDirection.rtl,
-                    decoration: InputDecoration(
-                      hintText: 'ابحث بالاسم أو المحافظة أو الاختصاص',
-                      prefixIcon: const Icon(Icons.search_rounded),
-                      filled: true,
-                      fillColor: p.panel,
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: p.line)),
-                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: p.line)),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: RefreshIndicator(
-                onRefresh: _load,
-                color: p.primary,
-                child: _loading
-                    ? ListView(physics: const AlwaysScrollableScrollPhysics(), children: const <Widget>[SizedBox(height: 150), Center(child: CircularProgressIndicator())])
-                    : _error != null
-                        ? ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.all(20), children: <Widget>[
-                            const SizedBox(height: 80),
-                            Icon(Icons.wifi_off_rounded, size: 42, color: p.muted),
-                            const SizedBox(height: 12),
-                            Text(_error!, textAlign: TextAlign.center, style: TextStyle(color: p.text)),
-                            const SizedBox(height: 12),
-                            Center(child: TextButton.icon(onPressed: _load, icon: const Icon(Icons.refresh), label: const Text('إعادة المحاولة'))),
-                          ])
-                        : shown.isEmpty
-                            ? ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.all(24), children: <Widget>[
-                                const SizedBox(height: 80),
-                                Icon(Icons.storefront_outlined, size: 46, color: p.muted),
-                                const SizedBox(height: 12),
-                                Text(_workshops.isEmpty ? 'لا توجد ورشات معتمدة حالياً' : 'لا توجد نتائج مطابقة', textAlign: TextAlign.center, style: TextStyle(color: p.text, fontWeight: FontWeight.w700)),
-                                const SizedBox(height: 6),
-                                Text('اسحب للأسفل للتحديث', textAlign: TextAlign.center, style: TextStyle(color: p.muted)),
-                              ])
-                            : ListView.separated(
-                                physics: const AlwaysScrollableScrollPhysics(),
-                                padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
-                                itemCount: shown.length,
-                                separatorBuilder: (_, __) => const SizedBox(height: 10),
-                                itemBuilder: (context, index) => WorkshopDirectoryItemCard(
-                                  workshop: shown[index],
-                                  onDetails: () => _openDetails(shown[index]),
-                                  origin: _myPosition,
-                                ),
-                              ),
-              ),
-            ),
-          ],
+    return Column(
+      children: <Widget>[
+        const TabHeader(
+          title: 'ورشات الصيانة',
+          subtitle: 'اعثر على ورشة وتواصل معها مباشرة',
         ),
-      ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: _locationBusy
+                      ? null
+                      : (_myPosition == null ? _findNearby : () => setState(() { _myPosition = null; })),
+                  icon: _locationBusy
+                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                      : Icon(_myPosition == null ? Icons.my_location_rounded : Icons.location_disabled_outlined),
+                  label: Text(
+                    tr(_locationBusy
+                        ? 'جارٍ تحديد موقعك...'
+                        : _myPosition == null
+                            ? 'اعرض الورشات الأقرب إليّ'
+                            : 'إلغاء ترتيب الأقرب'),
+                  ),
+                ),
+              ),
+              if (_myPosition != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 5),
+                  child: Text(
+                    tr('تم ترتيب الورشات حسب المسافة من موقعك.'),
+                    style: TextStyle(color: p.muted, fontSize: 11),
+                  ),
+                ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _search,
+                onChanged: (_) => setState(() {}),
+                textDirection: TextDirection.rtl,
+                decoration: InputDecoration(
+                  hintText: tr('ابحث بالاسم أو المحافظة أو الاختصاص'),
+                  prefixIcon: const Icon(Icons.search_rounded),
+                  filled: true,
+                  fillColor: p.panel,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide(color: p.line),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide(color: p.line),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: _load,
+            color: p.primary,
+            backgroundColor: p.panel,
+            child: _loading
+                ? ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    children: const <Widget>[SizedBox(height: 150), Center(child: CircularProgressIndicator())],
+                  )
+                : _error != null
+                    ? ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.all(20),
+                        children: <Widget>[
+                          const SizedBox(height: 80),
+                          Icon(Icons.wifi_off_rounded, size: 42, color: p.muted),
+                          const SizedBox(height: 12),
+                          Text(_error!, textAlign: TextAlign.center, style: TextStyle(color: p.text)),
+                          const SizedBox(height: 12),
+                          Center(
+                            child: TextButton.icon(
+                              onPressed: _load,
+                              icon: const Icon(Icons.refresh),
+                              label: Text(tr('إعادة المحاولة')),
+                            ),
+                          ),
+                        ],
+                      )
+                    : shown.isEmpty
+                        ? ListView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            padding: const EdgeInsets.all(24),
+                            children: <Widget>[
+                              const SizedBox(height: 80),
+                              Icon(Icons.storefront_outlined, size: 46, color: p.muted),
+                              const SizedBox(height: 12),
+                              Text(
+                                tr(_workshops.isEmpty ? 'لا توجد ورشات معتمدة حالياً' : 'لا توجد نتائج مطابقة'),
+                                textAlign: TextAlign.center,
+                                style: TextStyle(color: p.text, fontWeight: FontWeight.w700),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                tr('اسحب للأسفل للتحديث'),
+                                textAlign: TextAlign.center,
+                                style: TextStyle(color: p.muted),
+                              ),
+                            ],
+                          )
+                        : ListView.separated(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+                            itemCount: shown.length,
+                            separatorBuilder: (_, __) => const SizedBox(height: 10),
+                            itemBuilder: (context, index) => WorkshopDirectoryItemCard(
+                              workshop: shown[index],
+                              onDetails: () => _openDetails(shown[index]),
+                              origin: _myPosition,
+                            ),
+                          ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -210,6 +257,8 @@ class WorkshopDirectoryItem {
     required this.city, required this.specs, required this.description, required this.area,
     required this.address, required this.workingHours, required this.photos,
     this.latitude, this.longitude,
+    this.completedOrdersCount = 0,
+    this.pulledPartsCount = 0,
   });
 
   factory WorkshopDirectoryItem.fromJson(Map<String, dynamic> json) => WorkshopDirectoryItem(
@@ -230,6 +279,14 @@ class WorkshopDirectoryItem {
     photos: json['photos'] is List
         ? (json['photos'] as List).whereType<Map>().map((e) => e['url']?.toString() ?? '').where((e) => e.isNotEmpty).toList()
         : const <String>[],
+    completedOrdersCount: (json['completedOrdersCount'] as num?)?.toInt() ??
+        (json['completed_orders_count'] as num?)?.toInt() ??
+        (json['ordersCount'] as num?)?.toInt() ??
+        0,
+    pulledPartsCount: (json['pulledPartsCount'] as num?)?.toInt() ??
+        (json['pulled_parts_count'] as num?)?.toInt() ??
+        (json['totalPulledParts'] as num?)?.toInt() ??
+        0,
   );
 
   final String id;
@@ -246,6 +303,8 @@ class WorkshopDirectoryItem {
   final List<String> photos;
   final double? latitude;
   final double? longitude;
+  final int completedOrdersCount;
+  final int pulledPartsCount;
 
   double? distanceFrom(Position origin) {
     if (latitude == null || longitude == null) return null;

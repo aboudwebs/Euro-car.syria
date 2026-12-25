@@ -7,11 +7,12 @@ import '../../core/search.dart';
 import '../../core/text_utils.dart';
 import '../../state/app_state.dart';
 import '../../theme/palette.dart';
+import '../../widgets/app_bar.dart';
+import '../../widgets/backdrop.dart';
 import '../../widgets/feedback.dart';
 import '../../widgets/inputs.dart';
 import '../../widgets/search_field.dart';
 import '../../widgets/segmented.dart';
-import '../home/tab_header.dart';
 import '../special/special_request_screen.dart';
 import '../account/vehicles_screen.dart';
 import 'part_card.dart';
@@ -19,8 +20,34 @@ import 'part_details_screen.dart';
 import 'vin_scanner_screen.dart';
 import '../../widgets/tx.dart';
 
+/// Opens the full Catalog screen, optionally pre-filtered by [brand] or [query].
+void openCatalogScreen(
+  BuildContext context, {
+  String brand = '',
+  String query = '',
+}) {
+  Navigator.of(context).push<void>(
+    MaterialPageRoute<void>(
+      builder: (BuildContext routeContext) => CatalogScreen(
+        initialBrand: brand,
+        initialQuery: query,
+        showBackBar: true,
+      ),
+    ),
+  );
+}
+
 class CatalogScreen extends StatefulWidget {
-  const CatalogScreen({super.key});
+  const CatalogScreen({
+    super.key,
+    this.initialBrand = '',
+    this.initialQuery = '',
+    this.showBackBar = false,
+  });
+
+  final String initialBrand;
+  final String initialQuery;
+  final bool showBackBar;
 
   @override
   State<CatalogScreen> createState() => _CatalogScreenState();
@@ -38,6 +65,15 @@ class _CatalogScreenState extends State<CatalogScreen> {
   String _cachedBrand = '';
   String _cachedCategory = '';
   List<Part> _cachedResult = const <Part>[];
+
+  @override
+  void initState() {
+    super.initState();
+    _brand = widget.initialBrand.trim();
+    if (widget.initialQuery.trim().isNotEmpty) {
+      _search.text = widget.initialQuery.trim();
+    }
+  }
 
   @override
   void dispose() {
@@ -105,7 +141,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
     final List<Part> all = state.parts;
     final List<String> brands = catalogBrands(all);
     if (_brand.isNotEmpty && !brands.contains(_brand)) {
-      _brand = '';
+      brands.add(_brand);
     }
     final List<String> categories = catalogCategories(all);
     if (_category.isNotEmpty && !categories.contains(_category)) {
@@ -122,22 +158,9 @@ class _CatalogScreenState extends State<CatalogScreen> {
     }
     final List<Part> shown = _filtered(all);
 
-    return Column(
+    final Widget body = Column(
       children: <Widget>[
-        TabHeader(
-          title: 'متجر اليورو',
-          subtitle: 'ابحث برقم القطعة أو رقم الشاصي واحصل على السعر فورًا',
-          actions: <Widget>[
-            if (!state.isGuest)
-              RoundIconButton(
-                onTap: () => openSpecialRequest(context),
-                tooltip: 'طلب قطعة خاصة',
-                icon: Icons.playlist_add_rounded,
-                iconColor: p.primary,
-                size: 44,
-              ),
-          ],
-        ),
+        const SizedBox(height: 8),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
           child: Row(
@@ -220,6 +243,33 @@ class _CatalogScreenState extends State<CatalogScreen> {
           ),
         ),
       ],
+    );
+
+    if (!widget.showBackBar) {
+      return body;
+    }
+    return AppBackdrop(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: buildScreenBar(
+          context,
+          'الكتالوج',
+          actions: <Widget>[
+            if (!state.isGuest)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 12),
+                child: RoundIconButton(
+                  onTap: () => openSpecialRequest(context),
+                  tooltip: 'طلب قطعة خاصة',
+                  icon: Icons.playlist_add_rounded,
+                  iconColor: p.primary,
+                  size: 40,
+                ),
+              ),
+          ],
+        ),
+        body: SafeArea(child: body),
+      ),
     );
   }
 

@@ -15,12 +15,12 @@ import '../../widgets/inputs.dart';
 import '../../widgets/part_plate.dart';
 import '../account/account_screen.dart';
 import '../cart/cart_screen.dart';
-import '../catalog/catalog_screen.dart';
 import '../dashboard/dashboard_screen.dart';
 import '../orders/orders_screen.dart';
 import '../account/notifications_screen.dart';
 import '../workshops/workshops_screen.dart';
 import '../../widgets/tx.dart';
+import 'home_screen.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -31,7 +31,7 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   static const List<Widget> _screens = <Widget>[
-    CatalogScreen(),
+    HomeScreen(),
     CartScreen(),
     OrdersScreen(),
     DashboardScreen(),
@@ -126,56 +126,82 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                       side: BorderSide(color: p.barLine),
                     ),
                     clipBehavior: Clip.antiAlias,
-                    child: NavigationBar(
-                      animationDuration: const Duration(milliseconds: 420),
-                      backgroundColor: Colors.transparent,
-                      elevation: 0,
-                      indicatorColor: p.accent.withValues(alpha: p.isDark ? 0.22 : 0.10),
-                      indicatorShape: const StadiumBorder(),
-                      labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
-                      selectedIndex: state.isGuest
-                          ? (tab == tabWorkshops ? 1 : 0)
-                          : tab,
-                      onDestinationSelected: (int index) {
-                        final int destination = state.isGuest
-                            ? (index == 1 ? tabWorkshops : tabCatalog)
-                            : index;
-                        _selectTab(state, destination);
-                      },
-                      destinations: <Widget>[
-                        NavigationDestination(
-                          icon: const Icon(Icons.storefront_outlined),
-                          selectedIcon: const _AnimatedNavIcon(icon: Icons.storefront_rounded),
-                          label: tr('الكتالوج'),
-                        ),
-                        if (!state.isGuest) ...<Widget>[
+                    child: NavigationBarTheme(
+                      data: NavigationBarThemeData(
+                        height: 66,
+                        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+                        indicatorColor: tab == tabAccount
+                            ? Colors.transparent
+                            : p.accent.withValues(alpha: p.isDark ? 0.22 : 0.12),
+                        indicatorShape: const StadiumBorder(),
+                        labelTextStyle: WidgetStateProperty.resolveWith<TextStyle?>((Set<WidgetState> states) {
+                          final bool selected = tab != tabAccount && states.contains(WidgetState.selected);
+                          return TextStyle(
+                            fontFamily: appFont,
+                            fontSize: 11,
+                            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                            color: selected ? p.primary : p.muted,
+                            height: 1.2,
+                          );
+                        }),
+                        iconTheme: WidgetStateProperty.resolveWith<IconThemeData?>((Set<WidgetState> states) {
+                          final bool selected = tab != tabAccount && states.contains(WidgetState.selected);
+                          return IconThemeData(size: 22, color: selected ? p.primary : p.muted);
+                        }),
+                      ),
+                      child: NavigationBar(
+                        animationDuration: const Duration(milliseconds: 380),
+                        backgroundColor: Colors.transparent,
+                        surfaceTintColor: Colors.transparent,
+                        shadowColor: Colors.transparent,
+                        elevation: 0,
+                        selectedIndex: state.isGuest
+                            ? (tab == tabWorkshops ? 1 : 0)
+                            : (tab == tabAccount ? 0 : (tab == tabWorkshops ? 4 : tab)),
+                        onDestinationSelected: (int index) {
+                          final int destination = state.isGuest
+                              ? (index == 1 ? tabWorkshops : tabCatalog)
+                              : const <int>[
+                                  tabCatalog,
+                                  tabCart,
+                                  tabOrders,
+                                  tabDashboard,
+                                  tabWorkshops,
+                                ][index];
+                          _selectTab(state, destination);
+                        },
+                        destinations: <Widget>[
                           NavigationDestination(
-                            icon: _CartIcon(count: cartCount, selected: false),
-                            selectedIcon: _AnimatedCartIcon(count: cartCount),
-                            label: tr('السلة'),
+                            icon: const Icon(Icons.home_outlined),
+                            selectedIcon: tab == tabAccount
+                                ? const Icon(Icons.home_outlined)
+                                : const _AnimatedNavIcon(icon: Icons.home_rounded),
+                            label: tr('الرئيسية'),
                           ),
+                          if (!state.isGuest) ...<Widget>[
+                            NavigationDestination(
+                              icon: _CartIcon(count: cartCount, selected: false),
+                              selectedIcon: _AnimatedCartIcon(count: cartCount),
+                              label: tr('السلة'),
+                            ),
+                            NavigationDestination(
+                              icon: const Icon(Icons.receipt_long_outlined),
+                              selectedIcon: const _AnimatedNavIcon(icon: Icons.receipt_long_rounded),
+                              label: tr('طلباتي'),
+                            ),
+                            NavigationDestination(
+                              icon: const Icon(Icons.insights_outlined),
+                              selectedIcon: const _AnimatedNavIcon(icon: Icons.insights_rounded),
+                              label: tr('لوحتي'),
+                            ),
+                          ],
                           NavigationDestination(
-                            icon: const Icon(Icons.receipt_long_outlined),
-                            selectedIcon: const _AnimatedNavIcon(icon: Icons.receipt_long_rounded),
-                            label: tr('طلباتي'),
-                          ),
-                          NavigationDestination(
-                            icon: const Icon(Icons.insights_outlined),
-                            selectedIcon: const _AnimatedNavIcon(icon: Icons.insights_rounded),
-                            label: tr('لوحتي'),
-                          ),
-                          NavigationDestination(
-                            icon: const Icon(Icons.person_outline_rounded),
-                            selectedIcon: const _AnimatedNavIcon(icon: Icons.person_rounded),
-                            label: tr('حسابي'),
+                            icon: const Icon(Icons.handyman_outlined),
+                            selectedIcon: const _AnimatedNavIcon(icon: Icons.handyman_rounded),
+                            label: tr('الورشات'),
                           ),
                         ],
-                        NavigationDestination(
-                          icon: const Icon(Icons.handyman_outlined),
-                          selectedIcon: const _AnimatedNavIcon(icon: Icons.handyman_rounded),
-                          label: tr('ورشات الصيانة'),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),

@@ -15,12 +15,10 @@ import 'core/session_store.dart';
 import 'core/referral.dart';
 import 'screens/auth/auth_flow.dart';
 import 'screens/home/home_shell.dart';
+import 'screens/splash/animated_splash_screen.dart';
 import 'state/app_state.dart';
 import 'theme/app_theme.dart';
 import 'theme/palette.dart';
-import 'widgets/backdrop.dart';
-import 'widgets/part_plate.dart';
-import 'widgets/tx.dart';
 
 class EuroApp extends StatefulWidget {
   /// [store] and [httpClient] exist so tests can run the whole app without a device or a network.
@@ -39,6 +37,7 @@ class _EuroAppState extends State<EuroApp> with WidgetsBindingObserver {
   late final ThemeData _darkTheme;
   final AppLinks _appLinks = AppLinks();
   StreamSubscription<Uri>? _linkSubscription;
+  bool _splashDone = false;
 
   @override
   void initState() {
@@ -52,6 +51,11 @@ class _EuroAppState extends State<EuroApp> with WidgetsBindingObserver {
     );
     unawaited(_state.restore());
     unawaited(_initializeAppLinks());
+  }
+
+  void _completeSplash() {
+    if (!mounted || _splashDone) return;
+    setState(() => _splashDone = true);
   }
 
   Future<void> _initializeAppLinks() async {
@@ -112,7 +116,10 @@ class _EuroAppState extends State<EuroApp> with WidgetsBindingObserver {
               GlobalCupertinoLocalizations.delegate,
             ],
             builder: _withSystemBars,
-            home: const _Gate(),
+            home: _Gate(
+              showSplash: !_splashDone,
+              onSplashComplete: _completeSplash,
+            ),
           );
         },
       ),
@@ -135,51 +142,46 @@ class _EuroAppState extends State<EuroApp> with WidgetsBindingObserver {
   }
 }
 
-/// Chooses the area to show from the session status.
+/// Chooses the area to show from the session status and handles the one-time cold-launch splash transition.
 class _Gate extends StatelessWidget {
-  const _Gate();
+  const _Gate({required this.showSplash, required this.onSplashComplete});
+
+  final bool showSplash;
+  final VoidCallback onSplashComplete;
 
   @override
   Widget build(BuildContext context) {
     final AppState state = AppScope.of(context);
-    switch (state.status) {
-      case SessionStatus.restoring:
-        return const _Splash();
-      case SessionStatus.signedOut:
-        return AuthFlow(initialReferral: state.takePendingReferral());
-      case SessionStatus.signedIn:
-      case SessionStatus.guest:
-        return const HomeShell();
+    final Widget child;
+    if (showSplash || state.status == SessionStatus.restoring) {
+      child = AnimatedSplashScreen(
+        key: const ValueKey<String>('splash'),
+        onCompleted: onSplashComplete,
+      );
+    } else if (state.status == SessionStatus.signedOut) {
+      child = AuthFlow(
+        key: const ValueKey<String>('auth'),
+        initialReferral: state.takePendingReferral(),
+      );
+    } else {
+      child = const HomeShell(key: ValueKey<String>('home'));
     }
-  }
-}
 
-class _Splash extends StatelessWidget {
-  const _Splash();
-
-  @override
-  Widget build(BuildContext context) {
-    final Palette p = Palette.of(context);
-    return AppBackdrop(
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        body: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              const BrandMark(size: 34),
-              const SizedBox(height: 28),
-              const SizedBox(
-                width: 40,
-                height: 40,
-                child: CircularProgressIndicator(strokeWidth: 2.5),
-              ),
-              const SizedBox(height: 14),
-              Text('جاري تحميل اليورو...', style: TextStyle(color: p.muted, fontSize: 12)),
-            ],
-          ),
-        ),
-      ),
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 420),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      transitionBuilder: (Widget target, Animation<double> animation) {
+        final Widget faded = FadeTransition(opacity: animation, child: target);
+        if (target.key == const ValueKey<String>('home')) {
+          return ScaleTransition(
+            scale: Tween<double>(begin: 0.98, end: 1.0).animate(animation),
+            child: faded,
+          );
+        }
+        return faded;
+      },
+      child: child,
     );
   }
 }

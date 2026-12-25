@@ -30,20 +30,25 @@ class _AuthFlowState extends State<AuthFlow> {
   @override
   void initState() {
     super.initState();
+    if (widget.initialReferral?.isSigned == true) {
+      _seen = true;
+      return;
+    }
+    final bool? preloaded = AppScope.read(context).introSeen;
+    if (preloaded != null) {
+      _seen = preloaded;
+      return;
+    }
     _loadIntroState();
   }
 
   Future<void> _loadIntroState() async {
-    if (widget.initialReferral?.isSigned == true) {
-      if (mounted) setState(() => _seen = true);
-      return;
-    }
     final value = await AppScope.read(context).store.read(_seenKey);
     if (mounted) setState(() => _seen = value == '1');
   }
 
   Future<void> _finishIntro() async {
-    await AppScope.read(context).store.write(_seenKey, '1');
+    await AppScope.read(context).markIntroSeen();
     if (mounted) setState(() => _seen = true);
   }
 

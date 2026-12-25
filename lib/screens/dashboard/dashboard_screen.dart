@@ -143,54 +143,69 @@ class DashboardScreen extends StatelessWidget {
     final TierStep tier = data.currentTier;
     final TierStep? next = data.nextTier;
 
-    String debtNote;
+    final String cashbackNote = data.cashbackBalance > 0 ? 'رصيد متاح' : 'لا يوجد رصيد';
+    final String debtShort;
     if (balance <= 0) {
-      debtNote = 'لا يوجد دين مسجّل عليك';
+      debtShort = 'لا يوجد دين';
     } else if (daysLeft == null) {
-      debtNote = 'موعد التسديد غير متاح حالياً';
+      debtShort = 'قيد المتابعة';
     } else {
-      debtNote = 'المتبقي لمهلة سداد الدين: $daysLeft يومًا';
+      debtShort = 'متبقي $daysLeft يوم';
     }
 
-    String limitNote;
+    final String limitShort;
     if (limit == null) {
-      limitNote = 'لم يتم تحديد سقف الدين بعد.';
+      limitShort = 'غير محدد';
     } else if (limit <= 0) {
-      limitNote = 'الدفع بالدين غير مفعّل لحسابك بعد، تواصل مع الإدارة.';
+      limitShort = 'غير مفعّل';
     } else {
       final double left = limit - balance;
-      limitNote = 'المتاح حالياً: ${formatUsd(left < 0 ? 0.0 : left)}';
+      limitShort = 'متاح ${formatUsd(left < 0 ? 0.0 : left)}';
     }
 
     return <Widget>[
-      MetricCard(
-        icon: Icons.account_balance_wallet_outlined,
-        label: 'رصيد الكاش باك',
-        value: formatUsd(data.cashbackBalance),
-        note: 'الرصيد المسجّل على حسابك لدى الإدارة.',
-      ),
-      const SizedBox(height: 12),
-      MetricCard(
-        icon: Icons.schedule_rounded,
-        accent: urgent ? p.err : p.primary,
-        borderColor: urgent ? p.err.withValues(alpha: 0.6) : null,
-        label: 'الدين المستحق',
-        value: formatUsd(balance),
-        note: debtNote,
-        footer: balance > 0 && daysLeft != null
-            ? ProgressBar(
-                value: (debtWindowDays - daysLeft) / debtWindowDays,
-                color: urgent ? p.err : null,
-                height: 6,
-              )
-            : null,
-      ),
-      const SizedBox(height: 12),
-      MetricCard(
-        icon: Icons.menu_book_outlined,
-        label: 'سقف دفتر الدين',
-        value: limit == null ? 'غير محدد' : formatUsd(limit),
-        note: limitNote,
+      IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Expanded(
+              child: _WorkshopSummaryTile(
+                icon: Icons.account_balance_wallet_outlined,
+                label: 'رصيد الكاش باك',
+                value: formatUsd(data.cashbackBalance),
+                caption: cashbackNote,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _WorkshopSummaryTile(
+                icon: Icons.schedule_rounded,
+                accent: urgent ? p.err : p.primary,
+                valueColor: urgent ? p.err : p.primary,
+                borderColor: urgent ? p.err.withValues(alpha: 0.6) : null,
+                label: 'الدين المستحق',
+                value: formatUsd(balance),
+                caption: debtShort,
+                footer: balance > 0 && daysLeft != null
+                    ? ProgressBar(
+                        value: (debtWindowDays - daysLeft) / debtWindowDays,
+                        color: urgent ? p.err : null,
+                        height: 4,
+                      )
+                    : null,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _WorkshopSummaryTile(
+                icon: Icons.menu_book_outlined,
+                label: 'سقف دفتر الدين',
+                value: limit == null ? 'غير محدد' : formatUsd(limit),
+                caption: limitShort,
+              ),
+            ),
+          ],
+        ),
       ),
       const SizedBox(height: 12),
       Panel(
@@ -817,6 +832,90 @@ class _LedgerRow extends StatelessWidget {
       caption: '${formatDate(entry.createdAt)} · ${ledgerTxLabel(entry.type)}',
       amount: formatUsd(entry.amount),
       amountColor: entry.isPayment ? p.ok : null,
+    );
+  }
+}
+
+class _WorkshopSummaryTile extends StatelessWidget {
+  const _WorkshopSummaryTile({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.caption,
+    this.accent,
+    this.valueColor,
+    this.borderColor,
+    this.footer,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+  final String caption;
+  final Color? accent;
+  final Color? valueColor;
+  final Color? borderColor;
+  final Widget? footer;
+
+  @override
+  Widget build(BuildContext context) {
+    final Palette p = Palette.of(context);
+    final Widget? extra = footer;
+    return Panel(
+      radius: 18,
+      borderColor: borderColor,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: <Widget>[
+          Icon(icon, color: accent ?? p.primary, size: 20),
+          const SizedBox(height: 6),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              style: TextStyle(
+                color: valueColor ?? p.primary,
+                fontSize: 16.5,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.3,
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: p.text,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              height: 1.3,
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            caption,
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: p.muted,
+              fontSize: 10.5,
+              height: 1.3,
+            ),
+          ),
+          if (extra != null) ...<Widget>[
+            const Spacer(),
+            const SizedBox(height: 6),
+            extra,
+          ],
+        ],
+      ),
     );
   }
 }

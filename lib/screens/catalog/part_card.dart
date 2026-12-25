@@ -139,11 +139,6 @@ class PartCard extends StatelessWidget {
               _action(context, state, qty),
             ],
           ),
-          const SizedBox(height: 9),
-          Text(
-            'اضغط لعرض التفاصيل والتوافق',
-            style: TextStyle(color: p.muted.withValues(alpha: 0.9), fontSize: 12),
-          ),
         ],
       ),
     );
@@ -151,9 +146,13 @@ class PartCard extends StatelessWidget {
 
   Widget _action(BuildContext context, AppState state, int qty) {
     if (state.isGuest) {
-      return SecondaryButton(
-        label: 'تسجيل الدخول للشراء',
-        onPressed: state.exitGuestSession,
+      return PrimaryButton(
+        label: part.inStock ? 'أضف للسلة' : 'اطلب الآن',
+        icon: part.inStock ? Icons.add_rounded : Icons.travel_explore_rounded,
+        onPressed: () {
+          state.exitGuestSession();
+          Navigator.of(context).popUntil((Route<dynamic> route) => route.isFirst);
+        },
         compact: true,
       );
     }

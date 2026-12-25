@@ -34,6 +34,8 @@ TARGET_SDK = 36
 INTERNET = '<uses-permission android:name="android.permission.INTERNET"/>'
 POST_NOTIFICATIONS = '<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>'
 CAMERA = '<uses-permission android:name="android.permission.CAMERA"/>'
+LOCATION_FINE = '<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>'
+LOCATION_COARSE = '<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>'
 CAMERA_FEATURE = '<uses-feature android:name="android.hardware.camera.any" android:required="false"/>'
 CAMERA_FEATURE_OPTIONAL = '<uses-feature android:name="android.hardware.camera" android:required="false"/>'
 QUERY_HTTPS = (
@@ -123,6 +125,16 @@ def patch_manifest(path: pathlib.Path) -> bool:
         if count != 1:
             raise PatchError("no <manifest> element found in AndroidManifest.xml")
 
+    if "android.permission.ACCESS_FINE_LOCATION" not in text:
+        text, count = re.subn(r"(<manifest\\b[^>]*>)", r"\\1\\n    " + LOCATION_FINE, text, count=1)
+        if count != 1:
+            raise PatchError("no <manifest> element found for fine location permission")
+
+    if "android.permission.ACCESS_COARSE_LOCATION" not in text:
+        text, count = re.subn(r"(<manifest\\b[^>]*>)", r"\\1\\n    " + LOCATION_COARSE, text, count=1)
+        if count != 1:
+            raise PatchError("no <manifest> element found for coarse location permission")
+
     if "android.permission.CAMERA" not in text:
         text, count = re.subn(r"(<manifest\b[^>]*>)", r"\1\n    " + CAMERA, text, count=1)
         if count != 1:
@@ -185,7 +197,7 @@ def patch_manifest(path: pathlib.Path) -> bool:
 
     # Fail loudly if anything the app depends on is still missing.
     final = path.read_text(encoding="utf-8")
-    for needle in (INTERNET, POST_NOTIFICATIONS, CAMERA, CAMERA_FEATURE, CAMERA_FEATURE_OPTIONAL, f'android:label="{APP_LABEL}"', 'android:allowBackup="false"', 'android:usesCleartextTraffic="false"', 'android:scheme="https"', 'android:scheme="eurocars"'):
+    for needle in (INTERNET, POST_NOTIFICATIONS, CAMERA, LOCATION_FINE, LOCATION_COARSE, CAMERA_FEATURE, CAMERA_FEATURE_OPTIONAL, f'android:label="{APP_LABEL}"', 'android:allowBackup="false"', 'android:usesCleartextTraffic="false"', 'android:scheme="https"', 'android:scheme="eurocars"'):
         if needle not in final:
             raise PatchError(f"AndroidManifest.xml is missing {needle!r} after patching")
     return changed

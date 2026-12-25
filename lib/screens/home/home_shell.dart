@@ -1,4 +1,4 @@
-// The signed-in area: five tabs behind a bottom navigation bar, under the web app's glass top bar (wordmark, the
+// The main area: six tabs behind a bottom navigation bar, under the web app's glass top bar (wordmark, the
 // signed-in user and the light / dark switch).
 //
 // Tabs are built the first time they are opened, so the orders and dashboard requests are only made when the
@@ -36,6 +36,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     OrdersScreen(),
     DashboardScreen(),
     AccountScreen(),
+    WorkshopsScreen(),
   ];
 
   /// Tabs that were opened at least once; the others are not built until they are needed.
@@ -63,12 +64,6 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   void _openNotifications() {
     Navigator.of(context).push<void>(
       MaterialPageRoute<void>(builder: (BuildContext context) => const NotificationsScreen()),
-    );
-  }
-
-  void _openWorkshops() {
-    Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(builder: (BuildContext context) => const WorkshopsScreen()),
     );
   }
 
@@ -138,13 +133,14 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                       indicatorColor: p.accent.withValues(alpha: p.isDark ? 0.22 : 0.10),
                       indicatorShape: const StadiumBorder(),
                       labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
-                      selectedIndex: state.isGuest ? 0 : tab,
+                      selectedIndex: state.isGuest
+                          ? (tab == tabWorkshops ? 1 : 0)
+                          : tab,
                       onDestinationSelected: (int index) {
-                        if (state.isGuest ? index == 1 : index == 5) {
-                          _openWorkshops();
-                        } else {
-                          _selectTab(state, index);
-                        }
+                        final int destination = state.isGuest
+                            ? (index == 1 ? tabWorkshops : tabCatalog)
+                            : index;
+                        _selectTab(state, destination);
                       },
                       destinations: <Widget>[
                         NavigationDestination(

@@ -95,7 +95,7 @@ else
 fi
 
 entries="$(unzip -Z1 "$APK" 2>/dev/null || true)"
-has_entry() { [[ 
+has_entry() { printf '%s\n' "$entries" | grep -Fxq -- "$1"; }
 
 # 2. Signature
 apksigner="$(tool apksigner || true)"

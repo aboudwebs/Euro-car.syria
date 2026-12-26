@@ -3,12 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
-import '../../core/session_store.dart';
-import '../../state/app_state.dart';
-
-/// Plays the first-launch 5s intro video (`assets/videos/euro_intro_5s.mp4`) once,
-/// then plays the 2.5s short intro (`assets/videos/euro_intro_short_2.5s.mp4`) on
-/// subsequent cold launches, blending seamlessly into `#050A1B`.
+/// Plays the splash intro video (`assets/videos/euro_intro.mp4`) once per cold
+/// app launch, blending seamlessly into `#050A1B`.
 class EuroSplashScreen extends StatefulWidget {
   const EuroSplashScreen({
     super.key,
@@ -23,62 +19,30 @@ class EuroSplashScreen extends StatefulWidget {
 
 class EuroSplashScreenState extends State<EuroSplashScreen> {
   static const Color splashBackground = Color(0xFF050A1B);
-  static const String seenFullSplashKey = 'has_seen_full_splash';
-  static const String fullIntroAsset = 'assets/videos/euro_intro_5s.mp4';
-  static const String shortIntroAsset = 'assets/videos/euro_intro_short_2.5s.mp4';
-  static const Duration fullSafetyTimeout = Duration(seconds: 6);
-  static const Duration shortSafetyTimeout = Duration(milliseconds: 3500);
+  static const String introAsset = 'assets/videos/euro_intro.mp4';
+  static const Duration safetyTimeout = Duration(seconds: 6);
   static const Duration _fadeOutDuration = Duration(milliseconds: 350);
 
   VideoPlayerController? _controller;
   Timer? _safetyTimer;
   Timer? _exitTimer;
-  String _selectedAsset = fullIntroAsset;
-  Duration _safetyDuration = fullSafetyTimeout;
   bool _ready = false;
   bool _exiting = false;
   bool _finished = false;
 
-  String get selectedAsset => _selectedAsset;
-  Duration get activeSafetyTimeout => _safetyDuration;
+  String get selectedAsset => introAsset;
+  Duration get activeSafetyTimeout => safetyTimeout;
 
   @override
   void initState() {
     super.initState();
-    _safetyTimer = Timer(fullSafetyTimeout, _beginExit);
+    _safetyTimer = Timer(safetyTimeout, _beginExit);
     unawaited(_initVideo());
   }
 
   Future<void> _initVideo() async {
-    final SessionStore store = AppScope.read(context).store;
-    String? seen;
     try {
-      seen = await store.read(seenFullSplashKey);
-    } catch (_) {
-      seen = null;
-    }
-    if (!mounted) return;
-
-    final bool firstLaunch = seen != '1';
-    final String asset = firstLaunch ? fullIntroAsset : shortIntroAsset;
-    final Duration timeout = firstLaunch ? fullSafetyTimeout : shortSafetyTimeout;
-
-    _selectedAsset = asset;
-    _safetyDuration = timeout;
-    _safetyTimer?.cancel();
-    _safetyTimer = Timer(timeout, _beginExit);
-
-    if (firstLaunch) {
-      try {
-        await store.write(seenFullSplashKey, '1');
-      } catch (_) {
-        // Ignore storage write failures; playback still proceeds cleanly.
-      }
-      if (!mounted) return;
-    }
-
-    try {
-      final VideoPlayerController controller = VideoPlayerController.asset(asset);
+      final VideoPlayerController controller = VideoPlayerController.asset(introAsset);
       _controller = controller;
       controller.addListener(_onVideoTick);
       await controller.initialize();

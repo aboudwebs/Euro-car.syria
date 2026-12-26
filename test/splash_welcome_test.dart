@@ -48,7 +48,7 @@ FakeServer _signedInServer(Map<String, dynamic> account) {
 void main() {
   setUpAll(_loadAppFont);
 
-  testWidgets('first cold launch selects 5s intro video (#050A1B), marks seen, transitions to welcome, and pins top-start back icon across role views', (WidgetTester tester) async {
+  testWidgets('cold launch plays single intro video (#050A1B), transitions to welcome, and pins top-start back icon across role views', (WidgetTester tester) async {
     _usePhoneScreen(tester);
     final MemoryStore store = MemoryStore(<String, String>{'euro_intro_seen_v1': '1'});
     await tester.pumpWidget(
@@ -63,9 +63,10 @@ void main() {
     final Finder splashFinder = find.byType(EuroSplashScreen);
     expect(splashFinder, findsOneWidget);
     final EuroSplashScreenState splashState = tester.state<EuroSplashScreenState>(splashFinder);
-    expect(splashState.selectedAsset, EuroSplashScreenState.fullIntroAsset);
-    expect(splashState.activeSafetyTimeout, EuroSplashScreenState.fullSafetyTimeout);
-    expect(await store.read(EuroSplashScreenState.seenFullSplashKey), '1');
+    expect(splashState.selectedAsset, EuroSplashScreenState.introAsset);
+    expect(splashState.selectedAsset, 'assets/videos/euro_intro.mp4');
+    expect(splashState.activeSafetyTimeout, EuroSplashScreenState.safetyTimeout);
+    expect(await store.read('has_seen_full_splash'), isNull);
 
     final Scaffold splashScaffold = tester.widget<Scaffold>(
       find.descendant(of: splashFinder, matching: find.byType(Scaffold)),
@@ -124,7 +125,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('subsequent cold launch selects 2.5s short intro video, preloads Home data, and never replays splash', (WidgetTester tester) async {
+  testWidgets('signed-in cold launch plays single intro video, preloads Home data, and never replays splash', (WidgetTester tester) async {
     _usePhoneScreen(tester);
     final Map<String, dynamic> account = workshopJson();
     final FakeServer server = _signedInServer(account);
@@ -132,19 +133,18 @@ void main() {
       tokenKey: 'tok-1',
       userKey: jsonEncode(account),
       themeKey: 'dark',
-      EuroSplashScreenState.seenFullSplashKey: '1',
     });
 
     await tester.pumpWidget(EuroApp(store: store, httpClient: server.client));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 
-    // Subsequent launch picks the short 2.5s video and 3.5s safety timeout while background preload runs.
+    // Always plays the single euro_intro.mp4 asset while background preload runs.
     final Finder splashFinder = find.byType(EuroSplashScreen);
     expect(splashFinder, findsOneWidget);
     final EuroSplashScreenState splashState = tester.state<EuroSplashScreenState>(splashFinder);
-    expect(splashState.selectedAsset, EuroSplashScreenState.shortIntroAsset);
-    expect(splashState.activeSafetyTimeout, EuroSplashScreenState.shortSafetyTimeout);
+    expect(splashState.selectedAsset, EuroSplashScreenState.introAsset);
+    expect(splashState.activeSafetyTimeout, EuroSplashScreenState.safetyTimeout);
     expect(server.requestsTo('GET', '/api/parts'), hasLength(1));
 
     await tester.pump(const Duration(milliseconds: 1600));

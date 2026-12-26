@@ -71,6 +71,9 @@ void main() {
       find.descendant(of: splashFinder, matching: find.byType(Scaffold)),
     );
     expect(splashScaffold.backgroundColor, const Color(0xFF050A1B));
+    expect(find.descendant(of: splashFinder, matching: find.byType(SafeArea)), findsNothing);
+    expect(find.descendant(of: splashFinder, matching: find.byType(AspectRatio)), findsNothing);
+    expect(tester.getSize(splashFinder), tester.getSize(find.byType(MaterialApp)));
 
     // Complete fallback + fade-out + cross-fade transition.
     await tester.pump(const Duration(milliseconds: 1600));

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
 
 /// Plays the splash intro video (`assets/videos/euro_intro.mp4`) once per cold
@@ -36,6 +37,7 @@ class EuroSplashScreenState extends State<EuroSplashScreen> {
   @override
   void initState() {
     super.initState();
+    unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky).catchError((_) {}));
     _safetyTimer = Timer(safetyTimeout, _beginExit);
     unawaited(_initVideo());
   }
@@ -88,6 +90,7 @@ class EuroSplashScreenState extends State<EuroSplashScreen> {
 
   @override
   void dispose() {
+    unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge).catchError((_) {}));
     _safetyTimer?.cancel();
     _exitTimer?.cancel();
     final VideoPlayerController? controller = _controller;

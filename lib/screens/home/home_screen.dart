@@ -1039,6 +1039,7 @@ class _HeroCarouselCard extends StatelessWidget {
 
     return DecoratedBox(
       decoration: BoxDecoration(
+        color: const Color(0xFF061329),
         borderRadius: BorderRadius.circular(22),
         boxShadow: const <BoxShadow>[
           BoxShadow(
@@ -1055,6 +1056,8 @@ class _HeroCarouselCard extends StatelessWidget {
           children: <Widget>[
             Image.asset(
               'assets/images/hero_euro_card.png',
+              width: double.infinity,
+              height: double.infinity,
               fit: BoxFit.cover,
               filterQuality: FilterQuality.high,
             ),

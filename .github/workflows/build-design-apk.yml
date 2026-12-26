@@ -87,7 +87,7 @@ jobs:
               content = path.read_text(encoding="utf-8")
               if mirror in content:
                   continue
-              updated, count = re.subn(r"(repositories\\s*\\{)", r"\\1\\n        " + mirror, content)
+              updated, count = re.subn(r"(repositories\s*\{)", r"\1\n        " + mirror, content)
               if count:
                   path.write_text(updated, encoding="utf-8")
                   print(f"Configured Maven Central mirror in {path} ({count} repository blocks)")

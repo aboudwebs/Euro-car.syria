@@ -1412,7 +1412,7 @@ class CompactPartCard extends StatelessWidget {
   }
 
   Widget _compactAction(BuildContext context, AppState state, Palette p, int qty) {
-    if (state.isGuest) {
+    if (state.isGuest && !part.inStock) {
       return SizedBox(
         width: double.infinity,
         height: 36,
@@ -1429,8 +1429,8 @@ class CompactPartCard extends StatelessWidget {
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
             textStyle: const TextStyle(fontFamily: appFont, fontSize: 12.5, fontWeight: FontWeight.w700),
           ),
-          icon: Icon(part.inStock ? Icons.add_rounded : Icons.travel_explore_rounded, size: 16),
-          label: Text(part.inStock ? 'أضف للسلة' : 'اطلب الآن'),
+          icon: const Icon(Icons.travel_explore_rounded, size: 16),
+          label: const Text('اطلب الآن'),
         ),
       );
     }
@@ -1452,22 +1452,76 @@ class CompactPartCard extends StatelessWidget {
       );
     }
 
-    if (qty <= 0) {
+    if (state.isGuest || qty <= 0) {
+      final VoidCallback onAdd = state.isGuest
+          ? () {
+              state.exitGuestSession();
+              Navigator.of(context).popUntil((Route<dynamic> route) => route.isFirst);
+            }
+          : () => addPartToCart(context, part);
+      void onBuy() => buyPartNow(context, part);
+
       return SizedBox(
         width: double.infinity,
         height: 36,
-        child: FilledButton.icon(
-          onPressed: () => addPartToCart(context, part),
-          style: FilledButton.styleFrom(
-            backgroundColor: p.accent,
-            foregroundColor: Colors.white,
-            elevation: 0,
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-            textStyle: const TextStyle(fontFamily: appFont, fontSize: 12.5, fontWeight: FontWeight.w700),
-          ),
-          icon: const Icon(Icons.add_rounded, size: 16),
-          label: const Text('أضف للسلة'),
+        child: Row(
+          children: <Widget>[
+            Expanded(
+              flex: 13,
+              child: SizedBox(
+                height: 36,
+                child: OutlinedButton(
+                  onPressed: onAdd,
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: p.accent.withValues(alpha: p.isDark ? 0.14 : 0.08),
+                    foregroundColor: p.primary,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    side: BorderSide(color: p.accent.withValues(alpha: 0.35)),
+                  ),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: const <Widget>[
+                        Icon(Icons.add_shopping_cart_rounded, size: 14),
+                        SizedBox(width: 4),
+                        Text(
+                          'إضافة للسلة',
+                          style: TextStyle(fontFamily: appFont, fontSize: 11.5, fontWeight: FontWeight.w700),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              flex: 8,
+              child: SizedBox(
+                height: 36,
+                child: FilledButton(
+                  onPressed: onBuy,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: p.accent,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  child: const FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      'شراء',
+                      style: TextStyle(fontFamily: appFont, fontSize: 12, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       );
     }

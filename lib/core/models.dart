@@ -251,6 +251,8 @@ class Order {
     this.invoiceTotalSyp,
     this.invoiceCashbackUsedSyp,
     this.invoiceAmountDueSyp,
+    this.shamTransactionNumber,
+    this.shamSenderName,
   });
 
   factory Order.fromJson(Map<String, dynamic> json) {
@@ -280,6 +282,8 @@ class Order {
       invoiceTotalSyp: asDouble(json['invoice_total_syp']),
       invoiceCashbackUsedSyp: asDouble(json['invoice_cashback_used_syp']),
       invoiceAmountDueSyp: asDouble(json['invoice_amount_due_syp']),
+      shamTransactionNumber: asOptionalString(json['sham_transaction_number'])?.trim(),
+      shamSenderName: asOptionalString(json['sham_sender_name'])?.trim(),
     );
   }
 
@@ -310,6 +314,8 @@ class Order {
   final double? invoiceTotalSyp;
   final double? invoiceCashbackUsedSyp;
   final double? invoiceAmountDueSyp;
+  final String? shamTransactionNumber;
+  final String? shamSenderName;
 
   /// "#123", or the first characters of the id when the order has no number yet.
   String get label {

@@ -23,6 +23,23 @@ void addPartToCart(BuildContext context, Part part) {
   }
 }
 
+/// Adds one unit of [part] to the cart and navigates straight to the cart checkout tab.
+void buyPartNow(BuildContext context, Part part) {
+  final AppState state = AppScope.read(context);
+  if (state.isGuest) {
+    state.exitGuestSession();
+    Navigator.of(context).popUntil((Route<dynamic> route) => route.isFirst);
+    return;
+  }
+  final String? problem = state.addToCart(part);
+  if (problem != null) {
+    showSnack(context, problem);
+    return;
+  }
+  state.selectTab(tabCart);
+  Navigator.of(context).popUntil((Route<dynamic> route) => route.isFirst);
+}
+
 /// "model · years" for a part, or an empty text when the catalog has no fitment data for it.
 String partFitText(Part part) {
   final List<String> pieces = <String>[];
@@ -145,10 +162,10 @@ class PartCard extends StatelessWidget {
   }
 
   Widget _action(BuildContext context, AppState state, int qty) {
-    if (state.isGuest) {
+    if (state.isGuest && !part.inStock) {
       return PrimaryButton(
-        label: part.inStock ? 'أضف للسلة' : 'اطلب الآن',
-        icon: part.inStock ? Icons.add_rounded : Icons.travel_explore_rounded,
+        label: 'اطلب الآن',
+        icon: Icons.travel_explore_rounded,
         onPressed: () {
           state.exitGuestSession();
           Navigator.of(context).popUntil((Route<dynamic> route) => route.isFirst);
@@ -163,12 +180,56 @@ class PartCard extends StatelessWidget {
         compact: true,
       );
     }
-    if (qty <= 0) {
-      return PrimaryButton(
-        label: 'أضف للسلة',
-        icon: Icons.add_rounded,
-        compact: true,
-        onPressed: () => addPartToCart(context, part),
+    if (state.isGuest || qty <= 0) {
+      final Palette p = Palette.of(context);
+      final VoidCallback onAdd = state.isGuest
+          ? () {
+              state.exitGuestSession();
+              Navigator.of(context).popUntil((Route<dynamic> route) => route.isFirst);
+            }
+          : () => addPartToCart(context, part);
+      void onBuy() => buyPartNow(context, part);
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          SizedBox(
+            height: 38,
+            child: OutlinedButton.icon(
+              onPressed: onAdd,
+              style: OutlinedButton.styleFrom(
+                backgroundColor: p.accent.withValues(alpha: p.isDark ? 0.14 : 0.08),
+                foregroundColor: p.primary,
+                elevation: 0,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+                side: BorderSide(color: p.accent.withValues(alpha: 0.35)),
+              ),
+              icon: const Icon(Icons.add_shopping_cart_rounded, size: 15),
+              label: const Text(
+                'إضافة للسلة',
+                style: TextStyle(fontFamily: appFont, fontSize: 12, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          SizedBox(
+            height: 38,
+            child: FilledButton(
+              onPressed: onBuy,
+              style: FilledButton.styleFrom(
+                backgroundColor: p.accent,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+              ),
+              child: const Text(
+                'شراء',
+                style: TextStyle(fontFamily: appFont, fontSize: 12.5, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ),
+        ],
       );
     }
     return QuantityStepper(

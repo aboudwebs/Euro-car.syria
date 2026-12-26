@@ -1351,7 +1351,15 @@ class AppState extends ChangeNotifier {
     return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
   }
 
-  Future<PlacedOrder> placeOrder({required String pay, String invoiceCurrency = 'USD', Uint8List? receipt, String? addressId, double cashbackUsed = 0}) async {
+  Future<PlacedOrder> placeOrder({
+    required String pay,
+    String invoiceCurrency = 'USD',
+    Uint8List? receipt,
+    String? addressId,
+    double cashbackUsed = 0,
+    String? shamTransactionNumber,
+    String? shamSenderName,
+  }) async {
     final AppUser? current = _user;
     if (current == null) {
       throw const ApiException('يرجى تسجيل الدخول لإتمام الطلب');
@@ -1375,9 +1383,19 @@ class AppState extends ChangeNotifier {
         !(effectivePay == 'cashback' && current.isWorkshop)) {
       throw const ApiException('طريقة الدفع هذه غير متاحة لحسابك.');
     }
-    if (effectivePay == 'sham' && cartTotalAmount - cashbackUsed > 0 &&
-        (receipt == null || receipt.isEmpty)) {
-      throw const ApiException('يرجى إرفاق إشعار تحويل شام كاش.');
+    final String cleanShamTx = (shamTransactionNumber ?? '').trim();
+    final String cleanShamSender = (shamSenderName ?? '').trim();
+    final bool needsShamTransfer = effectivePay == 'sham' && cartTotalAmount - cashbackUsed > 0;
+    if (needsShamTransfer) {
+      if (cleanShamTx.isEmpty) {
+        throw const ApiException('يرجى إدخال رقم عملية شام كاش.');
+      }
+      if (cleanShamSender.isEmpty) {
+        throw const ApiException('يرجى إدخال اسم المرسل في شام كاش.');
+      }
+      if (receipt == null || receipt.isEmpty) {
+        throw const ApiException('يرجى إرفاق إشعار تحويل شام كاش.');
+      }
     }
     if (receipt != null && receipt.length > maxImageBytes) {
       throw const ApiException('حجم الصورة يجب ألا يتجاوز 5 ميغابايت.');
@@ -1390,7 +1408,7 @@ class AppState extends ChangeNotifier {
       for (final CartLine line in lines) line.part.id: line.qty,
     };
     final List<UploadFile> files = <UploadFile>[];
-    if (effectivePay == 'sham' && cartTotalAmount - cashbackUsed > 0 && receipt != null) {
+    if (needsShamTransfer && receipt != null) {
       files.add(
         UploadFile(
           field: 'receipt',
@@ -1421,6 +1439,10 @@ class AppState extends ChangeNotifier {
             'invoiceCurrency': invoiceCurrency,
             'cashbackUsed': cashbackUsed.toStringAsFixed(2),
             'addressId': addressId.trim(),
+            if (needsShamTransfer) ...<String, String>{
+              'shamTransactionNumber': cleanShamTx,
+              'shamSenderName': cleanShamSender,
+            },
           },
           files: files,
           idempotencyKey: idempotencyKey,

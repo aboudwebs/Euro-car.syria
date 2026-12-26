@@ -912,14 +912,34 @@ void main() {
 
       final Harness sham = await signedInHarness();
       sham.state.addToCart(catalogPart(sham, 'p1'));
+      const String needTx = 'يرجى إدخال رقم عملية شام كاش.';
+      const String needSender = 'يرجى إدخال اسم المرسل في شام كاش.';
       const String needReceipt = 'يرجى إرفاق إشعار تحويل شام كاش.';
-      await expectLater(sham.state.placeOrder(pay: 'sham'), throwsA(apiError(message: needReceipt)));
+      await expectLater(sham.state.placeOrder(pay: 'sham'), throwsA(apiError(message: needTx)));
       await expectLater(
-        sham.state.placeOrder(pay: 'sham', receipt: Uint8List(0)),
+        sham.state.placeOrder(pay: 'sham', shamTransactionNumber: 'TX-100'),
+        throwsA(apiError(message: needSender)),
+      );
+      await expectLater(
+        sham.state.placeOrder(pay: 'sham', shamTransactionNumber: 'TX-100', shamSenderName: 'أحمد'),
         throwsA(apiError(message: needReceipt)),
       );
       await expectLater(
-        sham.state.placeOrder(pay: 'sham', receipt: Uint8List(maxImageBytes + 1)),
+        sham.state.placeOrder(
+          pay: 'sham',
+          shamTransactionNumber: 'TX-100',
+          shamSenderName: 'أحمد',
+          receipt: Uint8List(0),
+        ),
+        throwsA(apiError(message: needReceipt)),
+      );
+      await expectLater(
+        sham.state.placeOrder(
+          pay: 'sham',
+          shamTransactionNumber: 'TX-100',
+          shamSenderName: 'أحمد',
+          receipt: Uint8List(maxImageBytes + 1),
+        ),
         throwsA(apiError(message: 'حجم الصورة يجب ألا يتجاوز 5 ميغابايت.')),
       );
 
@@ -1018,26 +1038,44 @@ void main() {
       expect(partNamed(parts, 'cashbackUsed').text, '5.00');
     });
 
-    test('a Sham Cash order attaches the receipt, named after its real format', () async {
+    test('a Sham Cash order attaches the receipt, transaction number, and sender name', () async {
       final Harness h = await signedInHarness();
       h.server.reply('POST', '/api/orders', <String, dynamic>{'orderId': 'o2', 'pay': 'sham', 'total': 10.5});
       final Uint8List jpeg = Uint8List.fromList(<int>[0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3]);
       final Uint8List png = Uint8List.fromList(<int>[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x01]);
 
       h.state.addToCart(catalogPart(h, 'p1'));
-      await h.state.placeOrder(pay: 'sham', receipt: jpeg, addressId: 'address-1');
+      await h.state.placeOrder(
+        pay: 'sham',
+        receipt: jpeg,
+        addressId: 'address-1',
+        shamTransactionNumber: 'SHAM-12345',
+        shamSenderName: 'أحمد محمد',
+      );
       h.state.addToCart(catalogPart(h, 'p1'));
-      await h.state.placeOrder(pay: 'sham', receipt: png, addressId: 'address-1');
+      await h.state.placeOrder(
+        pay: 'sham',
+        receipt: png,
+        addressId: 'address-1',
+        shamTransactionNumber: 'SHAM-67890',
+        shamSenderName: 'ورشة النور',
+      );
       await pumpEventQueue();
 
       final List<http.Request> sent = h.server.requestsTo('POST', '/api/orders');
       expect(sent, hasLength(2));
-      final MultipartPart first = partNamed(parseMultipart(sent[0]), 'receipt');
+      final List<MultipartPart> firstParts = parseMultipart(sent[0]);
+      final MultipartPart first = partNamed(firstParts, 'receipt');
       expect(first.filename, 'receipt.jpg');
       expect(first.bytes, orderedEquals(jpeg));
-      final MultipartPart second = partNamed(parseMultipart(sent[1]), 'receipt');
+      expect(partNamed(firstParts, 'shamTransactionNumber').text, 'SHAM-12345');
+      expect(partNamed(firstParts, 'shamSenderName').text, 'أحمد محمد');
+      final List<MultipartPart> secondParts = parseMultipart(sent[1]);
+      final MultipartPart second = partNamed(secondParts, 'receipt');
       expect(second.filename, 'receipt.png');
       expect(second.bytes, orderedEquals(png));
+      expect(partNamed(secondParts, 'shamTransactionNumber').text, 'SHAM-67890');
+      expect(partNamed(secondParts, 'shamSenderName').text, 'ورشة النور');
     });
 
     test('a workshop may put an order on the debt ledger', () async {

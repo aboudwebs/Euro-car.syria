@@ -281,7 +281,8 @@ void main() {
       expect(find.text('مختارات متجر اليورو'), findsOneWidget);
       await tester.scrollUntilVisible(find.text('فلتر زيت'), 300, scrollable: find.byType(Scrollable).first);
       expect(find.text('فلتر زيت'), findsWidgets);
-      expect(find.text('أضف للسلة'), findsWidgets);
+      expect(find.text('إضافة للسلة'), findsWidgets);
+      expect(find.text('شراء'), findsWidgets);
       expect(find.text('تسجيل الدخول للشراء'), findsNothing);
       expect(find.text('اضغط لعرض التفاصيل والتوافق'), findsNothing);
       expect(server.requestsTo('GET', '/api/parts'), hasLength(1));
@@ -529,6 +530,94 @@ void main() {
       await settle(tester);
       expect(find.text('استعادة كلمة المرور'), findsOneWidget);
       expect(find.text('إرسال رمز التحقق'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('Sham Cash checkout requires transaction number, sender name, and receipt without breaking COD', (WidgetTester tester) async {
+      usePhoneScreen(tester);
+      final Map<String, dynamic> account = workshopJson();
+      final FakeServer server = serverFor(account)
+        ..reply('GET', '/api/account/addresses', <String, dynamic>{
+          'addresses': <Object>[
+            <String, dynamic>{'id': 'addr-1', 'label': 'الورشة', 'governorate': 'حمص', 'area': 'الإنشاءات'},
+          ],
+        })
+        ..reply('POST', '/api/orders', <String, dynamic>{'orderId': 'o-cod', 'orderNumber': 99, 'pay': 'cod', 'total': 10.5});
+      final MemoryStore store = MemoryStore(<String, String>{
+        'euro_intro_seen_v1': '1',
+        tokenKey: 'tok-1',
+        userKey: jsonEncode(account),
+      });
+      await launchApp(tester, store: store, httpClient: server.client);
+
+      // Buy directly from home preview card to jump straight to CartScreen.
+      final Finder scroll = find.byType(Scrollable).first;
+      await tester.scrollUntilVisible(find.text('مختارات متجر اليورو'), 300, scrollable: scroll);
+      await tester.scrollUntilVisible(find.text('فلتر زيت'), 300, scrollable: scroll);
+      await tester.ensureVisible(find.text('شراء').first);
+      await settle(tester);
+      await tester.tap(find.text('شراء').first);
+      await settle(tester);
+
+      // Switch payment method to Sham Cash.
+      final Finder cartScroll = find.byType(Scrollable).first;
+      await tester.scrollUntilVisible(find.text('شام كاش'), 300, scrollable: cartScroll);
+      await tester.tap(find.text('شام كاش'));
+      await settle(tester);
+
+      // Verify both fields appear below the wallet/barcode section and before upload button.
+      await tester.scrollUntilVisible(find.text('ارفع إشعار التحويل'), 300, scrollable: cartScroll);
+      expect(find.text('رقم العملية'), findsOneWidget);
+      expect(find.text('اسم المرسل'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('رقم العملية')).dy,
+        lessThan(tester.getTopLeft(find.text('ارفع إشعار التحويل')).dy),
+      );
+      expect(
+        tester.getTopLeft(find.text('اسم المرسل')).dy,
+        lessThan(tester.getTopLeft(find.text('ارفع إشعار التحويل')).dy),
+      );
+
+      final Finder confirmFinder = find.textContaining('تأكيد الطلب');
+      Future<void> tapConfirm() async {
+        await tester.scrollUntilVisible(confirmFinder, 300, scrollable: cartScroll);
+        await tester.drag(cartScroll, const Offset(0, -180));
+        await settle(tester);
+        await tester.tap(confirmFinder.first);
+        await settle(tester);
+      }
+
+      // 1) Missing رقم العملية -> blocked with error.
+      await tapConfirm();
+      expect(find.text('يرجى إدخال رقم العملية من إشعار شام كاش.'), findsOneWidget);
+      expect(server.requestsTo('POST', '/api/orders'), isEmpty);
+
+      // 2) Fill رقم العملية only, missing اسم المرسل -> blocked with error.
+      await tester.scrollUntilVisible(find.text('رقم العملية'), -300, scrollable: cartScroll);
+      await tester.enterText(find.widgetWithText(TextFormField, 'رقم العملية'), 'SC-887766');
+      await tapConfirm();
+      expect(find.text('يرجى إدخال اسم المرسل كما يظهر في تطبيق شام كاش.'), findsOneWidget);
+      expect(server.requestsTo('POST', '/api/orders'), isEmpty);
+
+      // 3) Fill اسم المرسل too, missing receipt -> blocked with receipt error.
+      await tester.scrollUntilVisible(find.text('اسم المرسل'), -300, scrollable: cartScroll);
+      await tester.enterText(find.widgetWithText(TextFormField, 'اسم المرسل'), 'سامي العلي');
+      await tapConfirm();
+      expect(find.text('يرجى إرفاق إشعار تحويل شام كاش لإتمام الطلب.'), findsOneWidget);
+      expect(server.requestsTo('POST', '/api/orders'), isEmpty);
+
+      // 4) Switch back to Cash on Delivery -> works cleanly without Sham Cash fields or receipt.
+      await tester.ensureVisible(find.text('كاش عند الاستلام'));
+      await settle(tester);
+      await tester.tap(find.text('كاش عند الاستلام'));
+      await settle(tester);
+      await tapConfirm();
+      if (find.text('متابعة بالدولار').evaluate().isNotEmpty) {
+        await tester.tap(find.text('متابعة بالدولار'));
+        await settle(tester);
+      }
+      expect(server.requestsTo('POST', '/api/orders'), hasLength(1));
 
       await tester.pumpWidget(const SizedBox.shrink());
     });

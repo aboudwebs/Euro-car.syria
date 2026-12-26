@@ -175,18 +175,19 @@ void main() {
 
     Finder homeScrollable() => find.descendant(of: find.byType(HomeScreen), matching: find.byType(Scrollable)).first;
 
-    // 5. Catalog preview (4 items, no redundant hint, solid add-to-cart).
+    // 5. Catalog preview (4 items, no redundant hint, split add-to-cart & instant buy buttons).
     await tester.scrollUntilVisible(find.text('مختارات متجر اليورو'), 300, scrollable: homeScrollable());
     expect(find.text('مختارات متجر اليورو'), findsOneWidget);
     expect(find.text('اضغط لعرض التفاصيل والتوافق'), findsNothing);
-    expect(find.text('أضف للسلة'), findsWidgets);
+    expect(find.text('إضافة للسلة'), findsWidgets);
+    expect(find.text('شراء'), findsWidgets);
     await tester.scrollUntilVisible(find.text('عرض المزيد').last, 300, scrollable: homeScrollable());
     expect(find.text('عرض المزيد'), findsNWidgets(2));
 
-    // Add a part directly from the preview card.
-    await tester.ensureVisible(find.text('أضف للسلة').first);
+    // Add a part directly from the preview card -> switches to full-width stepper.
+    await tester.ensureVisible(find.text('إضافة للسلة').first);
     await _settle(tester);
-    await tester.tap(find.text('أضف للسلة').first);
+    await tester.tap(find.text('إضافة للسلة').first);
     await _settle(tester);
     expect(find.text('1'), findsWidgets);
 
@@ -367,7 +368,7 @@ void main() {
     expect(find.text('اضغط لعرض التفاصيل والتوافق'), findsNothing);
     expect(find.text('تسجيل الدخول للشراء'), findsNothing);
 
-    await tester.tap(find.descendant(of: find.byType(CatalogScreen), matching: find.text('أضف للسلة')).first);
+    await tester.tap(find.descendant(of: find.byType(CatalogScreen), matching: find.text('إضافة للسلة')).first);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
@@ -453,6 +454,38 @@ void main() {
       find.descendant(of: find.byType(CatalogScreen), matching: find.text('فلتر زيت')),
       findsNothing,
     );
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('product card buy button adds part and jumps straight to cart', (WidgetTester tester) async {
+    _usePhoneScreen(tester);
+    final Map<String, dynamic> account = <String, dynamic>{
+      ...workshopJson(),
+      'role': 'customer',
+      'id': 'c-1',
+    };
+    final FakeServer server = _signedInServer(account)
+      ..reply('GET', '/api/account/addresses', <String, dynamic>{
+        'addresses': <Object>[
+          <String, dynamic>{'id': 'addr-1', 'label': 'المنزل', 'governorate': 'دمشق', 'area': 'المزة'},
+        ],
+      });
+    final MemoryStore store = MemoryStore(<String, String>{tokenKey: 'tok-1', userKey: jsonEncode(account)});
+    await tester.pumpWidget(EuroApp(store: store, httpClient: server.client));
+    await _settle(tester);
+
+    // Open pushed CatalogScreen via hero CTA button, then tap "شراء" on the first part.
+    await tester.tap(find.text('متجر اليورو'));
+    await _settle(tester);
+    expect(find.byType(CatalogScreen), findsOneWidget);
+
+    await tester.tap(find.descendant(of: find.byType(CatalogScreen), matching: find.text('شراء')).first);
+    await _settle(tester);
+
+    expect(find.byType(CatalogScreen), findsNothing);
+    expect(find.text('طريقة الدفع'), findsOneWidget);
+    expect(find.text('إجمالي الطلب'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
   });

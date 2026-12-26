@@ -74,6 +74,28 @@ jobs:
       - name: Generate Android project
         run: flutter create --platforms=android --org com.eurocars --project-name euro_cars .
 
+      - name: Add Maven Central mirror for resilient dependency resolution
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          mirror = 'maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2") }'
+          for path in Path("android").rglob("*"):
+              if path.suffix not in {".gradle", ".kts"} or not path.is_file():
+                  continue
+              content = path.read_text(encoding="utf-8")
+              if mirror in content:
+                  continue
+              updated, count = re.subn(r"(repositories\\s*\\{)", r"\\1\\n        " + mirror, content)
+              if count:
+                  path.write_text(updated, encoding="utf-8")
+                  print(f"Configured Maven Central mirror in {path} ({count} repository blocks)")
+          settings = Path("android/settings.gradle.kts")
+          if not settings.exists() or mirror not in settings.read_text(encoding="utf-8"):
+              raise SystemExit("Failed to configure the generated Gradle plugin repositories.")
+          PY
+
       - name: Configure permanent release signing
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}

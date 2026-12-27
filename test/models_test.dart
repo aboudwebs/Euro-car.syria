@@ -211,6 +211,17 @@ void main() {
       expect(Order.fromJson(<String, dynamic>{'id': '12345678'}).label, '#12345678');
     });
 
+    test('cancelled orders keep their permanent global order number visible', () {
+      final Order cancelled = Order.fromJson(<String, dynamic>{
+        'id': 'x',
+        'order_number': 42,
+        'customer_order_number': null,
+        'status': 'cancelled',
+      });
+      expect(cancelled.isCancelled, isTrue);
+      expect(cancelled.label, '#42');
+    });
+
     test('Order.isCancelled follows the status', () {
       expect(Order.fromJson(<String, dynamic>{'id': 'x', 'status': 'cancelled'}).isCancelled, isTrue);
     });

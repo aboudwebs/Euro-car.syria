@@ -317,9 +317,9 @@ class Order {
   final String? shamTransactionNumber;
   final String? shamSenderName;
 
-  /// "#123", or the first characters of the id when the order has no number yet.
+  /// Keep the permanent global order number visible even after cancellation.
+  /// Cancelled orders have no active customer sequence, so use order_number as fallback.
   String get label {
-    if (isCancelled) return '#—';
     final int? number = customerOrderNumber ?? orderNumber;
     if (number != null) {
       return '#$number';

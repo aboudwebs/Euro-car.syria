@@ -171,7 +171,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.byType(EuroSplashScreen), findsNothing);
 
-    // Switching language rebuilds MaterialApp via displayVersion; splash must still not replay.
+    // Switching language rebuilds HomeShell via displayVersion; splash must still not replay.
     await tester.tap(find.byIcon(Icons.how_to_reg_outlined));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('اللغة'), 300, scrollable: find.byType(Scrollable).first);
@@ -179,6 +179,42 @@ void main() {
     await tester.tap(find.text('English'));
     await tester.pumpAndSettle();
     expect(find.byType(EuroSplashScreen), findsNothing);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('splash video does not restart or flash when SYP rate updates displayVersion mid-playback', (WidgetTester tester) async {
+    _usePhoneScreen(tester);
+    final Map<String, dynamic> account = workshopJson();
+    final FakeServer server = _signedInServer(account)
+      ..reply('GET', '/api/syp-rate', <String, dynamic>{
+        'canUseSypInvoices': true,
+        'rate': 15000,
+      });
+    final MemoryStore store = MemoryStore(<String, String>{
+      tokenKey: 'tok-1',
+      userKey: jsonEncode(account),
+      currencyKey: 'SYP',
+    });
+
+    await tester.pumpWidget(EuroApp(store: store, httpClient: server.client));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+
+    final Finder splashFinder = find.byType(EuroSplashScreen);
+    expect(splashFinder, findsOneWidget);
+    final State initialSplashState = tester.state(splashFinder);
+
+    // Let background restore() + SYP rate fetch complete mid-splash (increments displayVersion).
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byType(EuroSplashScreen), findsOneWidget);
+    expect(identical(tester.state(splashFinder), initialSplashState), isTrue);
+
+    await tester.pump(const Duration(milliseconds: 1200));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(EuroSplashScreen), findsNothing);
+    expect(find.byType(HomeScreen), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
   });

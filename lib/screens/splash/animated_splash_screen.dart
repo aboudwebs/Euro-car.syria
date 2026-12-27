@@ -27,6 +27,7 @@ class EuroSplashScreenState extends State<EuroSplashScreen> {
   VideoPlayerController? _controller;
   Timer? _safetyTimer;
   Timer? _exitTimer;
+  bool _initStarted = false;
   bool _ready = false;
   bool _exiting = false;
   bool _finished = false;
@@ -43,6 +44,10 @@ class EuroSplashScreenState extends State<EuroSplashScreen> {
   }
 
   Future<void> _initVideo() async {
+    if (_initStarted || _controller != null) {
+      return;
+    }
+    _initStarted = true;
     try {
       final VideoPlayerController controller = VideoPlayerController.asset(introAsset);
       _controller = controller;

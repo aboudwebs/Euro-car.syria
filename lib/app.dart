@@ -100,9 +100,6 @@ class _EuroAppState extends State<EuroApp> with WidgetsBindingObserver {
         listenable: _state,
         builder: (BuildContext context, Widget? child) {
           return MaterialApp(
-            // A new key rebuilds the whole tree when the language or the displayed currency changes, so every
-            // screen (also the ones holding already formatted prices) shows the new choice.
-            key: ValueKey<int>(_state.displayVersion),
             title: 'Euro Parts',
             debugShowCheckedModeBanner: false,
             theme: _lightTheme,
@@ -154,17 +151,19 @@ class _Gate extends StatelessWidget {
     final AppState state = AppScope.of(context);
     final Widget child;
     if (showSplash || state.status == SessionStatus.restoring) {
+      // Never key EuroSplashScreen on state.displayVersion: background rate/pref loads during restore()
+      // must never tear down or restart the cold-launch video mid-playback.
       child = EuroSplashScreen(
         key: const ValueKey<String>('splash'),
         onFinished: onSplashComplete,
       );
     } else if (state.status == SessionStatus.signedOut) {
       child = AuthFlow(
-        key: const ValueKey<String>('auth'),
+        key: ValueKey<String>('auth_${state.displayVersion}'),
         initialReferral: state.takePendingReferral(),
       );
     } else {
-      child = const HomeShell(key: ValueKey<String>('home'));
+      child = HomeShell(key: ValueKey<String>('home_${state.displayVersion}'));
     }
 
     return AnimatedSwitcher(
@@ -173,7 +172,7 @@ class _Gate extends StatelessWidget {
       switchOutCurve: Curves.easeInCubic,
       transitionBuilder: (Widget target, Animation<double> animation) {
         final Widget faded = FadeTransition(opacity: animation, child: target);
-        if (target.key == const ValueKey<String>('home')) {
+        if (target is HomeShell) {
           return ScaleTransition(
             scale: Tween<double>(begin: 0.98, end: 1.0).animate(animation),
             child: faded,

@@ -43,11 +43,18 @@ class HomeScreen extends StatefulWidget {
 
   static const String welcomeGlassBannerSeenKey = 'has_seen_welcome_glass_banner';
 
+  @visibleForTesting
+  static void resetColdLaunchEntranceForTest() {
+    _HomeScreenState._hasPlayedColdLaunchEntrance = false;
+  }
+
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
 class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
+  static bool _hasPlayedColdLaunchEntrance = false;
+
   final TextEditingController _search = TextEditingController();
   HeroSearchTab _searchTab = HeroSearchTab.part;
   String _selectedBrand = '';
@@ -70,19 +77,19 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     super.initState();
     _entranceController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 650),
+      duration: const Duration(milliseconds: 1200),
     );
     _searchEntrance = CurvedAnimation(
       parent: _entranceController,
-      curve: const Interval(0.0, 0.55, curve: Curves.easeOutCubic),
+      curve: const Interval(0.0, 0.50, curve: Curves.easeOutCubic),
     );
     _carouselEntrance = CurvedAnimation(
       parent: _entranceController,
-      curve: const Interval(0.18, 0.78, curve: Curves.easeOutCubic),
+      curve: const Interval(0.22, 0.74, curve: Curves.easeOutCubic),
     );
     _brandsEntrance = CurvedAnimation(
       parent: _entranceController,
-      curve: const Interval(0.36, 1.0, curve: Curves.easeOutCubic),
+      curve: const Interval(0.44, 1.0, curve: Curves.easeOutCubic),
     );
     _bannerController = AnimationController(
       vsync: this,
@@ -93,7 +100,12 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       curve: Curves.easeOutCubic,
       reverseCurve: Curves.easeInCubic,
     );
-    unawaited(_entranceController.forward());
+    if (!_hasPlayedColdLaunchEntrance) {
+      _hasPlayedColdLaunchEntrance = true;
+      unawaited(_entranceController.forward());
+    } else {
+      _entranceController.value = 1.0;
+    }
   }
 
   @override
@@ -465,8 +477,12 @@ class _StaggeredSlideFade extends StatelessWidget {
         return Opacity(
           opacity: t,
           child: Transform.translate(
-            offset: Offset(0, 14.0 * (1.0 - t)),
-            child: inner,
+            offset: Offset(0, 35.0 * (1.0 - t)),
+            child: Transform.scale(
+              scale: 0.95 + 0.05 * t,
+              alignment: Alignment.topCenter,
+              child: inner,
+            ),
           ),
         );
       },
@@ -1370,43 +1386,19 @@ class _HeroCarouselCardState extends State<_HeroCarouselCard> with TickerProvide
           ..rotateX(_tiltX)
           ..rotateY(_tiltY)
           ..scaleByDouble(_scale, _scale, 1.0, 1.0),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: const Color(0xFF061329),
-            borderRadius: BorderRadius.circular(22),
-            boxShadow: const <BoxShadow>[
-              BoxShadow(
-                color: Color(0x30007AFF),
-                blurRadius: 18,
-                offset: Offset(0, 7),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(22),
+          child: Stack(
+            fit: StackFit.expand,
+            children: <Widget>[
+              Image.asset(
+                'assets/images/hero_euro_card.png',
+                width: double.infinity,
+                height: double.infinity,
+                fit: BoxFit.cover,
+                filterQuality: FilterQuality.high,
               ),
-            ],
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(22),
-            child: Stack(
-              fit: StackFit.expand,
-              children: <Widget>[
-                Image.asset(
-                  'assets/images/hero_euro_card.png',
-                  width: double.infinity,
-                  height: double.infinity,
-                  fit: BoxFit.cover,
-                  filterQuality: FilterQuality.high,
-                ),
-                const DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: AlignmentDirectional.topStart,
-                      end: AlignmentDirectional.bottomEnd,
-                      colors: <Color>[
-                        Color(0x55041024),
-                        Color(0x28061B3A),
-                      ],
-                    ),
-                  ),
-                ),
-                Positioned.fill(
+              Positioned.fill(
                   child: IgnorePointer(
                     child: AnimatedBuilder(
                       animation: _sheenController,
@@ -1528,7 +1520,6 @@ class _HeroCarouselCardState extends State<_HeroCarouselCard> with TickerProvide
             ),
           ),
         ),
-      ),
     );
   }
 }

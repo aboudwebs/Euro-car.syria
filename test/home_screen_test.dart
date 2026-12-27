@@ -521,4 +521,52 @@ void main() {
 
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets('staggered Home entrance runs smoothly on cold launch (~1200ms) and does not replay on tab switch', (WidgetTester tester) async {
+    _usePhoneScreen(tester);
+    HomeScreen.resetColdLaunchEntranceForTest();
+    final Map<String, dynamic> account = workshopJson();
+    final FakeServer server = _signedInServer(account);
+    final MemoryStore store = MemoryStore(<String, String>{
+      tokenKey: 'tok-1',
+      userKey: jsonEncode(account),
+      HomeScreen.welcomeGlassBannerSeenKey: '1',
+    });
+
+    await tester.pumpWidget(EuroApp(store: store, httpClient: server.client));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1700));
+    await tester.pump(const Duration(milliseconds: 150));
+
+    expect(find.byType(HomeScreen), findsOneWidget);
+    // Mid-way through the 1200ms entrance, Brands section is staggered behind Search card.
+    final List<Opacity> initialOpacities = tester.widgetList<Opacity>(
+      find.descendant(of: find.byType(HomeScreen), matching: find.byType(Opacity)),
+    ).toList();
+    expect(initialOpacities, isNotEmpty);
+
+    await tester.pump(const Duration(milliseconds: 1400));
+    await tester.pumpAndSettle();
+
+    // All staggered sections reach full opacity 1.0.
+    for (final Opacity o in tester.widgetList<Opacity>(
+      find.descendant(of: find.byType(HomeScreen), matching: find.byType(Opacity)),
+    )) {
+      expect(o.opacity, 1.0);
+    }
+
+    // Switching tabs and returning to Home must not reset opacity back to 0.
+    await tester.tap(find.text('السلة').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('الرئيسية').last);
+    await tester.pump();
+
+    for (final Opacity o in tester.widgetList<Opacity>(
+      find.descendant(of: find.byType(HomeScreen), matching: find.byType(Opacity)),
+    )) {
+      expect(o.opacity, 1.0);
+    }
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }

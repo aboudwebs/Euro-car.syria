@@ -52,6 +52,18 @@ void main() {
     expect(tr('كاش عند الاستلام'), 'Cash on delivery');
   });
 
+  test('new workshop, support and status labels are translated', () {
+    DisplayPrefs.language = languageEnglish;
+    expect(tr('مركز الدعم الفني'), 'Technical support center');
+    expect(tr('ملف الورشة'), 'Workshop profile');
+    expect(tr('تفاصيل الورشة'), 'Workshop details');
+    expect(tr('إزالة الورشة من دليل ورشات الصيانة'), 'Remove workshop from the maintenance directory');
+    expect(tr('تم الشحن'), 'Shipped');
+    expect(tr('كاش عند الاستلام'), 'Cash on delivery');
+    expect(tr('ورشة'), 'Workshop');
+    expect(tr('شركة / ورشة'), 'Company / workshop');
+  });
+
   test('every dictionary entry has the same number of values in Arabic and English', () {
     for (final MapEntry<String, String> entry in enTexts.entries) {
       expect(

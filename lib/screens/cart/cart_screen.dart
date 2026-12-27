@@ -19,6 +19,7 @@ import '../../theme/palette.dart';
 import '../../widgets/feedback.dart';
 import '../../widgets/inputs.dart';
 import '../../widgets/panel.dart';
+import '../../widgets/part_image.dart';
 import '../../widgets/part_plate.dart';
 import '../../widgets/pickers.dart';
 import '../../widgets/segmented.dart';
@@ -60,6 +61,8 @@ class _CartScreenState extends State<CartScreen> {
   bool _busy = false;
   bool _useCashback = false;
   final TextEditingController _cashbackController = TextEditingController();
+  final TextEditingController _shamTxController = TextEditingController();
+  final TextEditingController _shamSenderController = TextEditingController();
   String? _error;
 
   Future<void> _pickReceipt() async {
@@ -167,6 +170,27 @@ class _CartScreenState extends State<CartScreen> {
       setState(() => _error = 'المبلغ المحدد أكبر من رصيد الكاش باك أو من قيمة الطلب.');
       return;
     }
+    // The database requires the dedicated payment method when cashback covers the whole order.
+    // Do not send the default COD method for a zero-amount remainder.
+    final bool fullyCoveredByCashback = cashbackUsed > 0 && (total - cashbackUsed).abs() < 0.005;
+    final String effectivePay = fullyCoveredByCashback ? 'cashback' : pay;
+    final String shamTx = _shamTxController.text.trim();
+    final String shamSender = _shamSenderController.text.trim();
+    final bool needsShamTransfer = effectivePay == 'sham' && (total - cashbackUsed) > 0;
+    if (needsShamTransfer) {
+      if (shamTx.isEmpty) {
+        setState(() => _error = 'يرجى إدخال رقم العملية من إشعار شام كاش.');
+        return;
+      }
+      if (shamSender.isEmpty) {
+        setState(() => _error = 'يرجى إدخال اسم المرسل كما يظهر في تطبيق شام كاش.');
+        return;
+      }
+      if (_receipt == null) {
+        setState(() => _error = 'يرجى إرفاق إشعار تحويل شام كاش لإتمام الطلب.');
+        return;
+      }
+    }
     await state.loadAddresses(silent: true);
     if (!mounted) return;
     if (state.checkoutAddress == null) {
@@ -207,14 +231,6 @@ class _CartScreenState extends State<CartScreen> {
       if (continueInUsd != true || !mounted) return;
     }
 
-    // The database requires the dedicated payment method when cashback covers the whole order.
-    // Do not send the default COD method for a zero-amount remainder.
-    final bool fullyCoveredByCashback = cashbackUsed > 0 && (total - cashbackUsed).abs() < 0.005;
-    final String effectivePay = fullyCoveredByCashback ? 'cashback' : pay;
-    if (effectivePay == 'sham' && (total - cashbackUsed) > 0 && _receipt == null) {
-      setState(() => _error = 'يرجى إرفاق إشعار تحويل شام كاش لإتمام الطلب.');
-      return;
-    }
     setState(() {
       _busy = true;
       _error = null;
@@ -223,9 +239,11 @@ class _CartScreenState extends State<CartScreen> {
       final PlacedOrder placed = await state.placeOrder(
         pay: effectivePay,
         invoiceCurrency: invoiceCurrency,
-        receipt: effectivePay == 'sham' ? _receipt : null,
+        receipt: needsShamTransfer ? _receipt : null,
         addressId: state.checkoutAddress?.id,
         cashbackUsed: cashbackUsed,
+        shamTransactionNumber: needsShamTransfer ? shamTx : null,
+        shamSenderName: needsShamTransfer ? shamSender : null,
       );
       if (!mounted) {
         return;
@@ -236,6 +254,8 @@ class _CartScreenState extends State<CartScreen> {
         _pay = 'cod';
         _useCashback = false;
         _cashbackController.clear();
+        _shamTxController.clear();
+        _shamSenderController.clear();
       });
       await _showSuccess(placed, effectivePay, cashbackUsed);
     } on ApiException catch (error) {
@@ -424,6 +444,8 @@ class _CartScreenState extends State<CartScreen> {
   @override
   void dispose() {
     _cashbackController.dispose();
+    _shamTxController.dispose();
+    _shamSenderController.dispose();
     super.dispose();
   }
 
@@ -493,8 +515,8 @@ class _CartScreenState extends State<CartScreen> {
             child: EmptyState(
               icon: Icons.shopping_bag_outlined,
               title: 'السلة فارغة',
-              message: 'أضف قطعاً من الكتالوج لتبدأ طلبك.',
-              actionLabel: 'تصفّح الكتالوج',
+              message: 'أضف قطعاً من متجر اليورو لتبدأ طلبك.',
+              actionLabel: 'تصفّح متجر اليورو',
               onAction: () => state.selectTab(tabCatalog),
             ),
           ),
@@ -516,7 +538,7 @@ class _CartScreenState extends State<CartScreen> {
     final String? error = _error;
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 104),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       children: <Widget>[
         if (!state.canUseSypInvoices) ...<Widget>[
@@ -890,6 +912,70 @@ class _CartScreenState extends State<CartScreen> {
       children: <Widget>[
         _shamAccount(p),
         Text(
+          'بيانات التحويل عبر شام كاش (إلزامية)',
+          style: TextStyle(color: p.text, fontSize: 13.5, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 8),
+        TextFormField(
+          controller: _shamTxController,
+          enabled: !_busy,
+          textDirection: TextDirection.ltr,
+          textInputAction: TextInputAction.next,
+          onChanged: (_) {
+            if (_error != null) {
+              setState(() => _error = null);
+            }
+          },
+          style: TextStyle(color: p.text, fontSize: 14, fontWeight: FontWeight.w600),
+          decoration: InputDecoration(
+            labelText: 'رقم العملية',
+            hintText: 'أدخل رقم العملية من إشعار شام كاش',
+            prefixIcon: Icon(Icons.receipt_long_outlined, color: p.primary, size: 20),
+            filled: true,
+            fillColor: p.fieldBg,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: p.fieldLine),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: p.accent, width: 1.5),
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        TextFormField(
+          controller: _shamSenderController,
+          enabled: !_busy,
+          textInputAction: TextInputAction.done,
+          onChanged: (_) {
+            if (_error != null) {
+              setState(() => _error = null);
+            }
+          },
+          style: TextStyle(color: p.text, fontSize: 14, fontWeight: FontWeight.w600),
+          decoration: InputDecoration(
+            labelText: 'اسم المرسل',
+            hintText: 'أدخل اسمك كما يظهر في تطبيق شام كاش',
+            prefixIcon: Icon(Icons.person_outline_rounded, color: p.primary, size: 20),
+            filled: true,
+            fillColor: p.fieldBg,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: p.fieldLine),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: p.accent, width: 1.5),
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        Text(
           'بعد التحويل أرفق صورة الإشعار (JPG أو PNG أو WebP، حتى 5 ميغابايت).',
           style: TextStyle(color: p.muted, fontSize: 13, height: 1.6),
         ),
@@ -968,12 +1054,16 @@ class _CartLineTile extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
+              if (part.image != null && isShowableImageUrl(part.image)) ...<Widget>[
+                PartImage(url: part.image!, size: 64, radius: 12),
+                const SizedBox(width: 11),
+              ],
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
-                      part.name,
+                      part.displayName,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -988,7 +1078,7 @@ class _CartLineTile extends StatelessWidget {
                       spacing: 6,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: <Widget>[
-                        Text(part.brand, style: TextStyle(color: p.muted, fontSize: 12.5)),
+                        Text(part.displayBrand, style: TextStyle(color: p.muted, fontSize: 12.5)),
                         Text('·', style: TextStyle(color: p.placeholder, fontSize: 12.5)),
                         PartNumberPlate(number: part.pn),
                       ],

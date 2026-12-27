@@ -3,6 +3,8 @@
 import 'config.dart';
 import 'json_utils.dart';
 import 'labels.dart';
+import 'display.dart';
+import 'i18n.dart';
 import 'text_utils.dart';
 
 /// The signed-in account (role workshop or marketer). The raw API map is kept so that unknown fields survive a
@@ -64,6 +66,7 @@ class AppUser {
   final String? tier;
   final double seasonSpend;
   final DateTime? seasonStartedAt;
+
   final double? debtLimit;
   final double? debtBalance;
   final double? cashbackBalance;
@@ -122,9 +125,16 @@ class Part {
     this.branch = '',
     this.image,
     this.category,
+    this.nameEn,
+    this.brandEn,
+    this.compatibleBrands = const <String>[],
   });
 
   factory Part.fromJson(Map<String, dynamic> json) {
+    final Object? compatibleValue = json['compatible_brands'] ?? json['compatibleBrands'];
+    final List<String> compatibleBrands = compatibleValue is List
+        ? compatibleValue.map((Object? value) => asString(value).trim()).where((String value) => value.isNotEmpty).toSet().toList()
+        : const <String>[];
     return Part(
       id: asString(json['id']),
       name: asString(json['name'], 'قطعة'),
@@ -138,6 +148,9 @@ class Part {
       branch: asString(json['branch']),
       image: asOptionalString(json['image']),
       category: asOptionalString(json['category'])?.trim(),
+      nameEn: asOptionalString(json['name_en']) ?? asOptionalString(json['nameEn']),
+      brandEn: asOptionalString(json['brand_en']) ?? asOptionalString(json['brandEn']),
+      compatibleBrands: compatibleBrands,
     );
   }
 
@@ -147,6 +160,16 @@ class Part {
 
   /// Catalogue section set by the admin (null when the part has none, or the server has no sections yet).
   final String? category;
+  /// Optional approved English name supplied by the catalog API.
+  final String? nameEn;
+  /// Optional official English make/brand name supplied by the catalog API.
+  final String? brandEn;
+
+  /// Other vehicle makes explicitly confirmed by the admin as compatible with this part.
+  final List<String> compatibleBrands;
+
+  String get displayName => DisplayPrefs.isEnglish && (nameEn?.trim().isNotEmpty ?? false) ? nameEn!.trim() : tr(name);
+  String get displayBrand => DisplayPrefs.isEnglish && (brandEn?.trim().isNotEmpty ?? false) ? brandEn!.trim() : tr(brand);
 
   /// OEM part number.
   final String pn;
@@ -228,6 +251,8 @@ class Order {
     this.invoiceTotalSyp,
     this.invoiceCashbackUsedSyp,
     this.invoiceAmountDueSyp,
+    this.shamTransactionNumber,
+    this.shamSenderName,
   });
 
   factory Order.fromJson(Map<String, dynamic> json) {
@@ -257,6 +282,8 @@ class Order {
       invoiceTotalSyp: asDouble(json['invoice_total_syp']),
       invoiceCashbackUsedSyp: asDouble(json['invoice_cashback_used_syp']),
       invoiceAmountDueSyp: asDouble(json['invoice_amount_due_syp']),
+      shamTransactionNumber: asOptionalString(json['sham_transaction_number'])?.trim(),
+      shamSenderName: asOptionalString(json['sham_sender_name'])?.trim(),
     );
   }
 
@@ -287,10 +314,12 @@ class Order {
   final double? invoiceTotalSyp;
   final double? invoiceCashbackUsedSyp;
   final double? invoiceAmountDueSyp;
+  final String? shamTransactionNumber;
+  final String? shamSenderName;
 
-  /// "#123", or the first characters of the id when the order has no number yet.
+  /// Keep the permanent global order number visible even after cancellation.
+  /// Cancelled orders have no active customer sequence, so use order_number as fallback.
   String get label {
-    if (isCancelled) return '#—';
     final int? number = customerOrderNumber ?? orderNumber;
     if (number != null) {
       return '#$number';
@@ -512,6 +541,7 @@ class WorkshopDashboard {
     this.tier,
     this.seasonSpend = 0,
     this.seasonStartedAt,
+    this.debtStartedAt,
     this.debtLimit,
     this.orders = const <Order>[],
     this.ledger = const <LedgerEntry>[],
@@ -525,6 +555,7 @@ class WorkshopDashboard {
       tier: asOptionalString(user['tier']),
       seasonSpend: asDouble(user['loyalty_season_spend']) ?? 0.0,
       seasonStartedAt: asDate(user['loyalty_season_started_at']),
+      debtStartedAt: asDate(user['debt_started_at']),
       debtLimit: asDouble(user['debt_limit']),
       debtBalance: asDouble(user['debt_balance']) ?? 0.0,
       cashbackBalance: asDouble(user['cashback_balance']) ?? 0.0,
@@ -538,6 +569,9 @@ class WorkshopDashboard {
   final String? tier;
   final double seasonSpend;
   final DateTime? seasonStartedAt;
+
+  /// Server-authoritative start of the current unpaid debt cycle.
+  final DateTime? debtStartedAt;
   final double? debtLimit;
   final double debtBalance;
   final double cashbackBalance;
@@ -594,21 +628,17 @@ class WorkshopDashboard {
     return (remaining.inSeconds + 86399) ~/ 86400;
   }
 
-  /// Days left of the 30-day repayment window, counted from the latest debit entry that left a balance.
-  /// Null when there is no such entry.
+  /// Days left in the current unpaid debt cycle, using the same server timestamp as the admin dashboard.
+  /// Additional debits and partial payments do not restart this 30-day window.
   int? debtDaysLeft(DateTime now) {
-    for (final LedgerEntry entry in ledger) {
-      if (entry.type == 'debit' && entry.balanceAfter > 0) {
-        final DateTime? when = entry.createdAt;
-        if (when == null) {
-          return null;
-        }
-        final int elapsed = now.difference(when).inDays;
-        final int left = debtWindowDays - elapsed;
-        return left < 0 ? 0 : left;
-      }
-    }
-    return null;
+    if (debtBalance <= 0) return null;
+    final DateTime? started = debtStartedAt;
+    if (started == null) return null;
+    final int elapsed = now.difference(started).inDays;
+    // Match the admin dashboard: the start date is day 1, so remaining days
+    // are 30 - (elapsed days + 1), never 30 - elapsed.
+    final int left = debtWindowDays - elapsed - 1;
+    return left < 0 ? 0 : left;
   }
 }
 

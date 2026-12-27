@@ -92,7 +92,7 @@ class _OrdersList extends StatelessWidget {
               icon: Icons.receipt_long_outlined,
               title: 'لا توجد طلبات بعد',
               message: 'ستظهر طلباتك هنا بعد إتمام أول عملية شراء.',
-              actionLabel: 'تصفّح الكتالوج',
+              actionLabel: 'تصفّح متجر اليورو',
               onAction: () => state.selectTab(tabCatalog),
             ),
           ),
@@ -102,7 +102,7 @@ class _OrdersList extends StatelessWidget {
       final int extra = error != null ? 1 : 0;
       content = ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 104),
         itemCount: orders.length + extra,
         itemBuilder: (BuildContext context, int index) {
           if (error != null && index == 0) {
@@ -182,7 +182,7 @@ class _RequestsList extends StatelessWidget {
             child: EmptyState(
               icon: Icons.travel_explore_rounded,
               title: 'لا توجد طلبات خاصة',
-              message: 'القطعة غير متوفرة في الكتالوج؟ اطلبها وسنؤمّنها لك ونرسل لك السعر.',
+              message: 'القطعة غير متوفرة في متجر اليورو؟ اطلبها وسنؤمّنها لك ونرسل لك السعر.',
             ),
           ),
         );
@@ -204,7 +204,7 @@ class _RequestsList extends StatelessWidget {
       onRefresh: () => state.loadRequests(),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 104),
         children: children,
       ),
     );

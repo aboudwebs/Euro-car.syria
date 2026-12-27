@@ -95,7 +95,7 @@ else
 fi
 
 entries="$(unzip -Z1 "$APK" 2>/dev/null || true)"
-has_entry() { printf '%s\n' "$entries" | grep -qx -- "$1"; }
+has_entry() { printf '%s\n' "$entries" | grep -Fxq -- "$1"; }
 
 # 2. Signature
 apksigner="$(tool apksigner || true)"
@@ -126,7 +126,7 @@ aapt2="$(tool aapt2 || true)"
 aapt="$(tool aapt || true)"
 apkanalyzer="$(find_apkanalyzer)"
 badging=""
-badging_value() { printf '%s\n' "$badging" | sed -n "s/^$1:'\([^']*\)'.*/\1/p" | head -n 1; }
+badging_value() { awk -v key="$1" 'index($0, key ":\047") == 1 { value=substr($0, length(key)+3); sub(/\047.*/, "", value); print value; exit }' <<< "$badging"; }
 
 if [ -z "$aapt2" ]; then
   fail "aapt2 not found, the manifest cannot be inspected"

@@ -23,6 +23,7 @@ import '../core/platform_info.dart' as platform_info;
 import '../core/referral.dart';
 import '../core/session_store.dart';
 import '../core/text_utils.dart';
+import '../screens/workshops/workshops_screen.dart' show WorkshopDirectoryItem;
 
 enum SessionStatus { restoring, signedOut, signedIn, guest }
 
@@ -32,6 +33,7 @@ const int tabCart = 1;
 const int tabOrders = 2;
 const int tabDashboard = 3;
 const int tabAccount = 4;
+const int tabWorkshops = 5;
 
 /// What the orders tab lists: the catalog orders or the special requests.
 enum OrdersView { orders, requests }
@@ -59,12 +61,17 @@ class AppState extends ChangeNotifier {
   SessionStatus _status = SessionStatus.restoring;
   AppUser? _user;
   String? _sessionNotice;
-  ThemeMode _themeMode = ThemeMode.dark;
+  ThemeMode _themeMode = ThemeMode.light;
 
   List<Part> _parts = const <Part>[];
   bool _partsLoading = false;
   bool _partsLoaded = false;
   String? _partsError;
+
+  List<WorkshopDirectoryItem> _workshops = const <WorkshopDirectoryItem>[];
+  bool _workshopsLoading = false;
+  bool _workshopsLoaded = false;
+  String? _workshopsError;
 
   final Map<String, int> _cart = <String, int>{};
   String? _cartNotice;
@@ -100,6 +107,7 @@ class AppState extends ChangeNotifier {
   int _displayVersion = 0;
   bool _canUseSypInvoices = false;
   double? _invoiceRate;
+  bool? _introSeen;
 
   List<SavedAddress> _addresses = const <SavedAddress>[];
   bool _addressesLoaded = false;
@@ -131,6 +139,12 @@ class AppState extends ChangeNotifier {
   bool get isSignedIn => _status == SessionStatus.signedIn && _user != null;
   bool get isGuest => _status == SessionStatus.guest;
   String? get sessionNotice => _sessionNotice;
+  bool? get introSeen => _introSeen;
+
+  Future<void> markIntroSeen() async {
+    _introSeen = true;
+    await _safeWrite('euro_intro_seen_v1', '1');
+  }
 
   void setPendingReferral(ReferralInput referral) {
     if (referral.isEmpty) return;
@@ -149,6 +163,22 @@ class AppState extends ChangeNotifier {
   bool get partsLoading => _partsLoading;
   bool get partsLoaded => _partsLoaded;
   String? get partsError => _partsError;
+
+  List<WorkshopDirectoryItem> get workshops => _workshops;
+  bool get workshopsLoading => _workshopsLoading;
+  bool get workshopsLoaded => _workshopsLoaded;
+  String? get workshopsError => _workshopsError;
+
+  /// Workshops sorted descending by total pulled parts, then completed orders.
+  List<WorkshopDirectoryItem> get topWorkshops {
+    final List<WorkshopDirectoryItem> sorted = List<WorkshopDirectoryItem>.from(_workshops);
+    sorted.sort((WorkshopDirectoryItem a, WorkshopDirectoryItem b) {
+      final int byParts = b.pulledPartsCount.compareTo(a.pulledPartsCount);
+      if (byParts != 0) return byParts;
+      return b.completedOrdersCount.compareTo(a.completedOrdersCount);
+    });
+    return sorted;
+  }
 
   Map<String, int> get cartItems => Map<String, int>.unmodifiable(_cart);
   String? get cartNotice => _cartNotice;
@@ -263,7 +293,7 @@ class AppState extends ChangeNotifier {
   /// Switches the main tab and quietly refreshes the data that tab shows.
   void selectTab(int index) {
     final AppUser? current = _user;
-    if (current == null || index < tabCatalog || index > tabAccount) {
+    if ((current == null && !isGuest) || index < tabCatalog || index > tabWorkshops) {
       return;
     }
     if (index != _tab) {
@@ -274,7 +304,7 @@ class AppState extends ChangeNotifier {
       unawaited(loadSettings());
       // Stock may have changed, and a workshop needs its current debt balance to offer the debt ledger.
       unawaited(loadParts(silent: true));
-      if (current.isWorkshop) {
+      if (current?.isWorkshop == true) {
         unawaited(loadDashboard(silent: true));
       }
     } else if (index == tabOrders) {
@@ -326,6 +356,7 @@ class AppState extends ChangeNotifier {
     _themeMode = _themeFromName(await _safeRead(themeKey));
     _language = (await _safeRead(languageKey)) == languageEnglish ? languageEnglish : languageArabic;
     _currency = (await _safeRead(currencyKey)) == currencySyp ? currencySyp : currencyUsd;
+    _introSeen = (await _safeRead('euro_intro_seen_v1')) == '1';
     _applyDisplayPrefs();
 
     if (kIsWeb) {
@@ -401,6 +432,10 @@ class AppState extends ChangeNotifier {
     _partsLoading = false;
     _partsLoaded = false;
     _partsError = null;
+    _workshops = const <WorkshopDirectoryItem>[];
+    _workshopsLoading = false;
+    _workshopsLoaded = false;
+    _workshopsError = null;
     _cart.clear();
     _cartNotice = null;
     _orders = const <Order>[];
@@ -451,6 +486,7 @@ class AppState extends ChangeNotifier {
       if (_user != null) unawaited(loadNotifications(silent: true));
     });
     unawaited(loadParts());
+    unawaited(loadWorkshops(silent: true));
     unawaited(loadAvatar());
     unawaited(refreshProfile());
     unawaited(loadSettings());
@@ -676,6 +712,7 @@ class AppState extends ChangeNotifier {
     _resetData();
     notifyListeners();
     unawaited(loadParts());
+    unawaited(loadWorkshops(silent: true));
   }
 
   /// Leaves guest browsing and returns to the welcome / sign-in screen.
@@ -910,8 +947,10 @@ class AppState extends ChangeNotifier {
         return ThemeMode.light;
       case 'system':
         return ThemeMode.system;
-      default:
+      case 'dark':
         return ThemeMode.dark;
+      default:
+        return ThemeMode.light;
     }
   }
 
@@ -1060,6 +1099,29 @@ class AppState extends ChangeNotifier {
       report: (bool loading, String? error) {
         _partsLoading = loading;
         _partsError = error;
+      },
+    );
+  }
+
+  Future<void> loadWorkshops({bool silent = false}) {
+    return _runLoad<List<WorkshopDirectoryItem>>(
+      silent: silent,
+      allowGuest: true,
+      hasData: _workshopsLoaded,
+      fetch: () async {
+        final Map<String, dynamic> data = await api.getJson('/api/workshops', auth: false);
+        return asList(data['workshops'])
+            .map((Object? e) => WorkshopDirectoryItem.fromJson(asMap(e)))
+            .where((WorkshopDirectoryItem w) => w.name.isNotEmpty && w.phone.isNotEmpty)
+            .toList();
+      },
+      apply: (List<WorkshopDirectoryItem> list) {
+        _workshops = list;
+        _workshopsLoaded = true;
+      },
+      report: (bool loading, String? error) {
+        _workshopsLoading = loading;
+        _workshopsError = error;
       },
     );
   }
@@ -1300,7 +1362,15 @@ class AppState extends ChangeNotifier {
     return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
   }
 
-  Future<PlacedOrder> placeOrder({required String pay, String invoiceCurrency = 'USD', Uint8List? receipt, String? addressId, double cashbackUsed = 0}) async {
+  Future<PlacedOrder> placeOrder({
+    required String pay,
+    String invoiceCurrency = 'USD',
+    Uint8List? receipt,
+    String? addressId,
+    double cashbackUsed = 0,
+    String? shamTransactionNumber,
+    String? shamSenderName,
+  }) async {
     final AppUser? current = _user;
     if (current == null) {
       throw const ApiException('يرجى تسجيل الدخول لإتمام الطلب');
@@ -1324,9 +1394,19 @@ class AppState extends ChangeNotifier {
         !(effectivePay == 'cashback' && current.isWorkshop)) {
       throw const ApiException('طريقة الدفع هذه غير متاحة لحسابك.');
     }
-    if (effectivePay == 'sham' && cartTotalAmount - cashbackUsed > 0 &&
-        (receipt == null || receipt.isEmpty)) {
-      throw const ApiException('يرجى إرفاق إشعار تحويل شام كاش.');
+    final String cleanShamTx = (shamTransactionNumber ?? '').trim();
+    final String cleanShamSender = (shamSenderName ?? '').trim();
+    final bool needsShamTransfer = effectivePay == 'sham' && cartTotalAmount - cashbackUsed > 0;
+    if (needsShamTransfer) {
+      if (cleanShamTx.isEmpty) {
+        throw const ApiException('يرجى إدخال رقم عملية شام كاش.');
+      }
+      if (cleanShamSender.isEmpty) {
+        throw const ApiException('يرجى إدخال اسم المرسل في شام كاش.');
+      }
+      if (receipt == null || receipt.isEmpty) {
+        throw const ApiException('يرجى إرفاق إشعار تحويل شام كاش.');
+      }
     }
     if (receipt != null && receipt.length > maxImageBytes) {
       throw const ApiException('حجم الصورة يجب ألا يتجاوز 5 ميغابايت.');
@@ -1339,7 +1419,7 @@ class AppState extends ChangeNotifier {
       for (final CartLine line in lines) line.part.id: line.qty,
     };
     final List<UploadFile> files = <UploadFile>[];
-    if (effectivePay == 'sham' && cartTotalAmount - cashbackUsed > 0 && receipt != null) {
+    if (needsShamTransfer && receipt != null) {
       files.add(
         UploadFile(
           field: 'receipt',
@@ -1370,6 +1450,10 @@ class AppState extends ChangeNotifier {
             'invoiceCurrency': invoiceCurrency,
             'cashbackUsed': cashbackUsed.toStringAsFixed(2),
             'addressId': addressId.trim(),
+            if (needsShamTransfer) ...<String, String>{
+              'shamTransactionNumber': cleanShamTx,
+              'shamSenderName': cleanShamSender,
+            },
           },
           files: files,
           idempotencyKey: idempotencyKey,
@@ -2017,6 +2101,7 @@ class AppState extends ChangeNotifier {
     _lastResumeRefresh = now;
     unawaited(loadSettings());
     unawaited(loadParts(silent: true));
+    unawaited(loadWorkshops(silent: true));
     if (_ordersLoaded) {
       unawaited(loadOrders(silent: true));
     }

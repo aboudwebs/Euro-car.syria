@@ -42,13 +42,35 @@ class DashboardScreen extends StatelessWidget {
 
     final List<Widget> children = <Widget>[];
     if (independentCustomer) {
-      if (!state.ordersLoaded) {
-        children.add(state.ordersError != null
-            ? NoticeBanner(message: state.ordersError!, kind: NoticeKind.error, onRetry: () => state.loadOrders())
-            : const LoadingBlock(message: 'جارٍ تحميل طلباتك...'));
-      } else {
-        children.addAll(_independentCustomerChildren(context, state.orders));
-      }
+      children.add(
+        Panel(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Icon(Icons.receipt_long_outlined, color: p.primary, size: 30),
+              const SizedBox(height: 10),
+              Text(
+                'طلباتك في مكان واحد',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: p.text, fontSize: 16, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'يمكنك متابعة حالة الطلبات وتفاصيلها من قسم «طلباتي» في الشريط السفلي.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: p.muted, height: 1.6),
+              ),
+              const SizedBox(height: 14),
+              PrimaryButton(
+                label: 'الانتقال إلى طلباتي',
+                icon: Icons.arrow_forward_rounded,
+                onPressed: () => state.selectTab(tabOrders),
+              ),
+            ],
+          ),
+        ),
+      );
     } else if (!state.dashboardLoaded) {
       if (error != null) {
         children.add(
@@ -101,67 +123,13 @@ class DashboardScreen extends StatelessWidget {
             onRefresh: () => state.loadDashboard(),
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 104),
               children: children,
             ),
           ),
         ),
       ],
     );
-  }
-
-  List<Widget> _independentCustomerChildren(BuildContext context, List<Order> orders) {
-    final Palette p = Palette.of(context);
-    final List<Order> recent = orders.take(8).toList();
-    String statusLabel(String status) => switch (status) {
-      'pending' => 'قيد المراجعة',
-      'approved' => 'تمت الموافقة',
-      'shipped' => 'تم الشحن',
-      'delivered' => 'تم التسليم',
-      'cancelled' => 'ملغي',
-      _ => status,
-    };
-    return <Widget>[
-      Panel(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Text('طلباتك', style: TextStyle(color: p.text, fontSize: 16, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 4),
-            Text('عدد الطلبات: ${orders.length}', style: TextStyle(color: p.muted, fontSize: 13)),
-            const SizedBox(height: 12),
-            if (recent.isEmpty)
-              Text('لم ترسل أي طلب بعد. تصفح الكتالوج واختر القطع التي تحتاجها.', style: TextStyle(color: p.muted, height: 1.6))
-            else
-              for (final order in recent) ...[
-                Divider(color: p.line, height: 1),
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('طلب ${order.label}', style: TextStyle(color: p.text, fontWeight: FontWeight.w700)),
-                            const SizedBox(height: 3),
-                            Text(statusLabel(order.status), style: TextStyle(color: p.muted, fontSize: 12)),
-                          ],
-                        ),
-                      ),
-                      Text(formatUsd(order.total), style: TextStyle(color: p.text, fontWeight: FontWeight.w700)),
-                    ],
-                  ),
-                ),
-              ],
-          ],
-        ),
-      ),
-      const SizedBox(height: 12),
-      Text('يمكنك متابعة تفاصيل كل طلب من قسم «طلباتي».', textAlign: TextAlign.center,
-          style: TextStyle(color: p.muted, fontSize: 12)),
-    ];
   }
 
   // ------------------------------------------------------------------ workshop
@@ -174,57 +142,70 @@ class DashboardScreen extends StatelessWidget {
     final double? limit = data.debtLimit;
     final TierStep tier = data.currentTier;
     final TierStep? next = data.nextTier;
-    final List<Order> cash = data.cashOrders.take(5).toList();
-    final List<Order> debt = data.debtOrders.take(5).toList();
 
-    String debtNote;
+    final String cashbackNote = data.cashbackBalance > 0 ? 'رصيد متاح' : 'لا يوجد رصيد';
+    final String debtShort;
     if (balance <= 0) {
-      debtNote = 'لا يوجد دين مسجّل عليك';
+      debtShort = 'لا يوجد دين';
     } else if (daysLeft == null) {
-      debtNote = 'موعد التسديد غير متاح حالياً';
+      debtShort = 'قيد المتابعة';
     } else {
-      debtNote = 'الوقت المتبقي من آخر قيد دين: $daysLeft يومًا';
+      debtShort = 'متبقي $daysLeft يوم';
     }
 
-    String limitNote;
+    final String limitShort;
     if (limit == null) {
-      limitNote = 'لم يتم تحديد سقف الدين بعد.';
+      limitShort = 'غير محدد';
     } else if (limit <= 0) {
-      limitNote = 'الدفع بالدين غير مفعّل لحسابك بعد، تواصل مع الإدارة.';
+      limitShort = 'غير مفعّل';
     } else {
       final double left = limit - balance;
-      limitNote = 'المتاح حالياً: ${formatUsd(left < 0 ? 0.0 : left)}';
+      limitShort = 'متاح ${formatUsd(left < 0 ? 0.0 : left)}';
     }
 
     return <Widget>[
-      MetricCard(
-        icon: Icons.account_balance_wallet_outlined,
-        label: 'رصيد الكاش باك',
-        value: formatUsd(data.cashbackBalance),
-        note: 'الرصيد المسجّل على حسابك لدى الإدارة.',
-      ),
-      const SizedBox(height: 12),
-      MetricCard(
-        icon: Icons.schedule_rounded,
-        accent: urgent ? p.err : p.primary,
-        borderColor: urgent ? p.err.withValues(alpha: 0.6) : null,
-        label: 'الدين المستحق',
-        value: formatUsd(balance),
-        note: debtNote,
-        footer: balance > 0 && daysLeft != null
-            ? ProgressBar(
-                value: (debtWindowDays - daysLeft) / debtWindowDays,
-                color: urgent ? p.err : null,
-                height: 6,
-              )
-            : null,
-      ),
-      const SizedBox(height: 12),
-      MetricCard(
-        icon: Icons.menu_book_outlined,
-        label: 'سقف دفتر الدين',
-        value: limit == null ? 'غير محدد' : formatUsd(limit),
-        note: limitNote,
+      IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Expanded(
+              child: _WorkshopSummaryTile(
+                icon: Icons.account_balance_wallet_outlined,
+                label: 'رصيد الكاش باك',
+                value: formatUsd(data.cashbackBalance),
+                caption: cashbackNote,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _WorkshopSummaryTile(
+                icon: Icons.schedule_rounded,
+                accent: urgent ? p.err : p.primary,
+                valueColor: urgent ? p.err : p.primary,
+                borderColor: urgent ? p.err.withValues(alpha: 0.6) : null,
+                label: 'الدين المستحق',
+                value: formatUsd(balance),
+                caption: debtShort,
+                footer: balance > 0 && daysLeft != null
+                    ? ProgressBar(
+                        value: (debtWindowDays - daysLeft) / debtWindowDays,
+                        color: urgent ? p.err : null,
+                        height: 4,
+                      )
+                    : null,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _WorkshopSummaryTile(
+                icon: Icons.menu_book_outlined,
+                label: 'سقف دفتر الدين',
+                value: limit == null ? 'غير محدد' : formatUsd(limit),
+                caption: limitShort,
+              ),
+            ),
+          ],
+        ),
       ),
       const SizedBox(height: 12),
       Panel(
@@ -354,30 +335,8 @@ class DashboardScreen extends StatelessWidget {
         ),
       ),
       const SizedBox(height: 12),
-      OrderGroup(
-        title: 'طلبات الدفع النقدي / شام كاش',
-        color: p.ok,
-        orders: cash,
-        total: _sum(cash),
-      ),
-      const SizedBox(height: 12),
-      OrderGroup(
-        title: 'طلبات دفتر الدين',
-        color: p.warn,
-        orders: debt,
-        total: _sum(debt),
-      ),
-      const SizedBox(height: 12),
       _LedgerPanel(entries: data.ledger.take(5).toList()),
     ];
-  }
-
-  double _sum(List<Order> orders) {
-    double total = 0.0;
-    for (final Order order in orders) {
-      total += order.total;
-    }
-    return roundMoney(total);
   }
 
   // ------------------------------------------------------------------ marketer
@@ -873,6 +832,90 @@ class _LedgerRow extends StatelessWidget {
       caption: '${formatDate(entry.createdAt)} · ${ledgerTxLabel(entry.type)}',
       amount: formatUsd(entry.amount),
       amountColor: entry.isPayment ? p.ok : null,
+    );
+  }
+}
+
+class _WorkshopSummaryTile extends StatelessWidget {
+  const _WorkshopSummaryTile({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.caption,
+    this.accent,
+    this.valueColor,
+    this.borderColor,
+    this.footer,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+  final String caption;
+  final Color? accent;
+  final Color? valueColor;
+  final Color? borderColor;
+  final Widget? footer;
+
+  @override
+  Widget build(BuildContext context) {
+    final Palette p = Palette.of(context);
+    final Widget? extra = footer;
+    return Panel(
+      radius: 18,
+      borderColor: borderColor,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: <Widget>[
+          Icon(icon, color: accent ?? p.primary, size: 20),
+          const SizedBox(height: 6),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              style: TextStyle(
+                color: valueColor ?? p.primary,
+                fontSize: 16.5,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.3,
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: p.text,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              height: 1.3,
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            caption,
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: p.muted,
+              fontSize: 10.5,
+              height: 1.3,
+            ),
+          ),
+          if (extra != null) ...<Widget>[
+            const Spacer(),
+            const SizedBox(height: 6),
+            extra,
+          ],
+        ],
+      ),
     );
   }
 }

@@ -156,6 +156,27 @@ class _OrderCardState extends State<OrderCard> {
               ltr: true,
             ),
           ],
+          if (order.payMethod == 'sham' &&
+              ((order.shamTransactionNumber?.isNotEmpty ?? false) ||
+                  (order.shamSenderName?.isNotEmpty ?? false))) ...<Widget>[
+            if (order.shamTransactionNumber != null && order.shamTransactionNumber!.isNotEmpty) ...<Widget>[
+              const SizedBox(height: 6),
+              _DetailLine(
+                icon: Icons.receipt_long_outlined,
+                label: 'رقم العملية',
+                value: order.shamTransactionNumber!,
+                ltr: true,
+              ),
+            ],
+            if (order.shamSenderName != null && order.shamSenderName!.isNotEmpty) ...<Widget>[
+              const SizedBox(height: 6),
+              _DetailLine(
+                icon: Icons.person_outline_rounded,
+                label: 'اسم المرسل',
+                value: order.shamSenderName!,
+              ),
+            ],
+          ],
           if (order.status == 'pending') ...<Widget>[
             const SizedBox(height: 8),
             Align(

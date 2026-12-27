@@ -1,22 +1,27 @@
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/api_client.dart';
+import '../../core/i18n.dart';
 import '../../state/app_state.dart';
 import '../../theme/palette.dart';
+import '../home/tab_header.dart';
 
 class WorkshopsScreen extends StatefulWidget {
   const WorkshopsScreen({super.key});
 
   @override
-  State<WorkshopsScreen> createState() => _WorkshopsScreenState();
+  State<WorkshopsScreen> createState() => WorkshopDirectoryItemsScreenState();
 }
 
-class _WorkshopsScreenState extends State<WorkshopsScreen> {
+class WorkshopDirectoryItemsScreenState extends State<WorkshopsScreen> {
   final TextEditingController _search = TextEditingController();
-  List<_Workshop> _workshops = const <_Workshop>[];
+  List<WorkshopDirectoryItem> _workshops = const <WorkshopDirectoryItem>[];
   bool _loading = true;
   String? _error;
+  Position? _myPosition;
+  bool _locationBusy = false;
 
   @override
   void initState() {
@@ -36,9 +41,9 @@ class _WorkshopsScreenState extends State<WorkshopsScreen> {
       final AppState state = AppScope.read(context);
       final Map<String, dynamic> data = await state.api.getJson('/api/workshops', auth: false);
       final Object? raw = data['workshops'];
-      final List<_Workshop> items = raw is List
-          ? raw.whereType<Map<String, dynamic>>().map(_Workshop.fromJson).where((w) => w.name.isNotEmpty && w.phone.isNotEmpty).toList()
-          : <_Workshop>[];
+      final List<WorkshopDirectoryItem> items = raw is List
+          ? raw.whereType<Map<String, dynamic>>().map(WorkshopDirectoryItem.fromJson).where((w) => w.name.isNotEmpty && w.phone.isNotEmpty).toList()
+          : <WorkshopDirectoryItem>[];
       if (mounted) setState(() { _workshops = items; _loading = false; });
     } on ApiException catch (e) {
       if (mounted) setState(() { _error = e.message; _loading = false; });
@@ -47,10 +52,39 @@ class _WorkshopsScreenState extends State<WorkshopsScreen> {
     }
   }
 
-  List<_Workshop> get _filtered {
+  Future<void> _findNearby() async {
+    if (_locationBusy) return;
+    setState(() { _locationBusy = true; });
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) throw const ApiException('فعّل خدمة GPS في الهاتف لعرض الورشات القريبة.');
+      LocationPermission permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
+      if (permission == LocationPermission.denied) throw const ApiException('لم يتم منح إذن الوصول إلى الموقع.');
+      if (permission == LocationPermission.deniedForever) throw const ApiException('إذن الموقع مرفوض نهائياً. فعّله من إعدادات التطبيق.');
+      final Position position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 25)),
+      );
+      if (mounted) setState(() { _myPosition = position; _locationBusy = false; });
+    } on ApiException catch (e) {
+      if (mounted) { setState(() { _locationBusy = false; }); ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message))); }
+    } catch (_) {
+      if (mounted) { setState(() { _locationBusy = false; }); ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذر تحديد موقعك. تحقق من GPS وحاول مجدداً.'))); }
+    }
+  }
+  List<WorkshopDirectoryItem> get _filtered {
     final String q = _search.text.trim().toLowerCase();
-    if (q.isEmpty) return _workshops;
-    return _workshops.where((w) => '${w.name} ${w.city} ${w.specs.join(' ')}'.toLowerCase().contains(q)).toList();
+    final items = q.isEmpty ? _workshops.toList() : _workshops.where((w) => '${w.name} ${w.city} ${w.specs.join(' ')}'.toLowerCase().contains(q)).toList();
+    final origin = _myPosition;
+    if (origin != null) {
+      items.sort((a, b) {
+        final da = a.distanceFrom(origin);
+        final db = b.distanceFrom(origin);
+        if (da == null) return db == null ? 0 : 1;
+        if (db == null) return -1;
+        return da.compareTo(db);
+      });
+    }
+    return items;
   }
 
   Future<void> _openPhone(String phone) async {
@@ -75,34 +109,75 @@ class _WorkshopsScreenState extends State<WorkshopsScreen> {
     }
   }
 
+  void _openDetails(WorkshopDirectoryItem workshop) {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(builder: (_) => WorkshopDetailsScreen(
+        workshop: workshop,
+        onCall: () => _openPhone(workshop.phone),
+        onWhatsApp: () => _openWhatsApp(workshop.whatsappPhone),
+      )),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final Palette p = Palette.of(context);
-    final List<_Workshop> shown = _filtered;
-    return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: AppBar(title: const Text('ورشات الصيانة')),
-      body: SafeArea(
-        child: Column(
+    final List<WorkshopDirectoryItem> shown = _filtered;
+    return Column(
       children: <Widget>[
+        const TabHeader(
+          title: 'ورشات الصيانة',
+          subtitle: 'اعثر على ورشة وتواصل معها مباشرة',
+        ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(18, 18, 18, 10),
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Text('اعثر على ورشة وتواصل معها مباشرة', style: TextStyle(color: p.muted, fontSize: 13)),
-              const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: _locationBusy
+                      ? null
+                      : (_myPosition == null ? _findNearby : () => setState(() { _myPosition = null; })),
+                  icon: _locationBusy
+                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                      : Icon(_myPosition == null ? Icons.my_location_rounded : Icons.location_disabled_outlined),
+                  label: Text(
+                    tr(_locationBusy
+                        ? 'جارٍ تحديد موقعك...'
+                        : _myPosition == null
+                            ? 'اعرض الورشات الأقرب إليّ'
+                            : 'إلغاء ترتيب الأقرب'),
+                  ),
+                ),
+              ),
+              if (_myPosition != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 5),
+                  child: Text(
+                    tr('تم ترتيب الورشات حسب المسافة من موقعك.'),
+                    style: TextStyle(color: p.muted, fontSize: 11),
+                  ),
+                ),
+              const SizedBox(height: 10),
               TextField(
                 controller: _search,
                 onChanged: (_) => setState(() {}),
                 textDirection: TextDirection.rtl,
                 decoration: InputDecoration(
-                  hintText: 'ابحث بالاسم أو المحافظة أو الاختصاص',
+                  hintText: tr('ابحث بالاسم أو المحافظة أو الاختصاص'),
                   prefixIcon: const Icon(Icons.search_rounded),
                   filled: true,
                   fillColor: p.panel,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: p.line)),
-                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: p.line)),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide(color: p.line),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide(color: p.line),
+                  ),
                 ),
               ),
             ],
@@ -112,104 +187,364 @@ class _WorkshopsScreenState extends State<WorkshopsScreen> {
           child: RefreshIndicator(
             onRefresh: _load,
             color: p.primary,
+            backgroundColor: p.panel,
             child: _loading
-                ? ListView(physics: const AlwaysScrollableScrollPhysics(), children: const <Widget>[SizedBox(height: 150), Center(child: CircularProgressIndicator())])
+                ? ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    children: const <Widget>[SizedBox(height: 150), Center(child: CircularProgressIndicator())],
+                  )
                 : _error != null
-                    ? ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.all(20), children: <Widget>[
-                        const SizedBox(height: 80),
-                        Icon(Icons.wifi_off_rounded, size: 42, color: p.muted),
-                        const SizedBox(height: 12),
-                        Text(_error!, textAlign: TextAlign.center, style: TextStyle(color: p.text)),
-                        const SizedBox(height: 12),
-                        Center(child: TextButton.icon(onPressed: _load, icon: const Icon(Icons.refresh), label: const Text('إعادة المحاولة'))),
-                      ])
+                    ? ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.all(20),
+                        children: <Widget>[
+                          const SizedBox(height: 80),
+                          Icon(Icons.wifi_off_rounded, size: 42, color: p.muted),
+                          const SizedBox(height: 12),
+                          Text(_error!, textAlign: TextAlign.center, style: TextStyle(color: p.text)),
+                          const SizedBox(height: 12),
+                          Center(
+                            child: TextButton.icon(
+                              onPressed: _load,
+                              icon: const Icon(Icons.refresh),
+                              label: Text(tr('إعادة المحاولة')),
+                            ),
+                          ),
+                        ],
+                      )
                     : shown.isEmpty
-                        ? ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.all(24), children: <Widget>[
-                            const SizedBox(height: 80),
-                            Icon(Icons.storefront_outlined, size: 46, color: p.muted),
-                            const SizedBox(height: 12),
-                            Text(_workshops.isEmpty ? 'لا توجد ورشات معتمدة حالياً' : 'لا توجد نتائج مطابقة', textAlign: TextAlign.center, style: TextStyle(color: p.text, fontWeight: FontWeight.w700)),
-                            const SizedBox(height: 6),
-                            Text('اسحب للأسفل للتحديث', textAlign: TextAlign.center, style: TextStyle(color: p.muted)),
-                          ])
+                        ? ListView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            padding: const EdgeInsets.all(24),
+                            children: <Widget>[
+                              const SizedBox(height: 80),
+                              Icon(Icons.storefront_outlined, size: 46, color: p.muted),
+                              const SizedBox(height: 12),
+                              Text(
+                                tr(_workshops.isEmpty ? 'لا توجد ورشات معتمدة حالياً' : 'لا توجد نتائج مطابقة'),
+                                textAlign: TextAlign.center,
+                                style: TextStyle(color: p.text, fontWeight: FontWeight.w700),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                tr('اسحب للأسفل للتحديث'),
+                                textAlign: TextAlign.center,
+                                style: TextStyle(color: p.muted),
+                              ),
+                            ],
+                          )
                         : ListView.separated(
                             physics: const AlwaysScrollableScrollPhysics(),
-                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 104),
                             itemCount: shown.length,
                             separatorBuilder: (_, __) => const SizedBox(height: 10),
-                            itemBuilder: (context, index) => _WorkshopCard(
+                            itemBuilder: (context, index) => WorkshopDirectoryItemCard(
                               workshop: shown[index],
-                              onCall: () => _openPhone(shown[index].phone),
-                              onWhatsApp: () => _openWhatsApp(shown[index].phone),
+                              onDetails: () => _openDetails(shown[index]),
+                              origin: _myPosition,
                             ),
                           ),
           ),
         ),
       ],
-    )),
     );
   }
 }
 
-class _Workshop {
-  const _Workshop({required this.id, required this.name, required this.phone, required this.city, required this.specs});
+class WorkshopDirectoryItem {
+  const WorkshopDirectoryItem({
+    required this.id, required this.name, required this.phone, required this.whatsappPhone, required this.avatarUrl,
+    required this.city, required this.specs, required this.description, required this.area,
+    required this.address, required this.workingHours, required this.photos,
+    this.latitude, this.longitude,
+    this.completedOrdersCount = 0,
+    this.pulledPartsCount = 0,
+  });
 
-  factory _Workshop.fromJson(Map<String, dynamic> json) => _Workshop(
+  factory WorkshopDirectoryItem.fromJson(Map<String, dynamic> json) => WorkshopDirectoryItem(
     id: json['id']?.toString() ?? '',
     name: json['name']?.toString().trim() ?? '',
     phone: json['phone']?.toString().trim() ?? '',
+    whatsappPhone: json['whatsappPhone']?.toString().trim().isNotEmpty == true
+        ? json['whatsappPhone'].toString().trim() : (json['phone']?.toString().trim() ?? ''),
+    avatarUrl: json['avatarUrl']?.toString(),
     city: json['city']?.toString().trim() ?? '',
     specs: json['specs'] is List ? (json['specs'] as List).whereType<String>().toList() : const <String>[],
+    description: json['description']?.toString() ?? '',
+    area: json['area']?.toString() ?? '',
+    address: json['address']?.toString() ?? '',
+    workingHours: json['workingHours']?.toString() ?? '',
+    latitude: (json['latitude'] as num?)?.toDouble(),
+    longitude: (json['longitude'] as num?)?.toDouble(),
+    photos: json['photos'] is List
+        ? (json['photos'] as List).whereType<Map>().map((e) => e['url']?.toString() ?? '').where((e) => e.isNotEmpty).toList()
+        : const <String>[],
+    completedOrdersCount: (json['completedOrdersCount'] as num?)?.toInt() ??
+        (json['completed_orders_count'] as num?)?.toInt() ??
+        (json['ordersCount'] as num?)?.toInt() ??
+        0,
+    pulledPartsCount: (json['pulledPartsCount'] as num?)?.toInt() ??
+        (json['pulled_parts_count'] as num?)?.toInt() ??
+        (json['totalPulledParts'] as num?)?.toInt() ??
+        0,
   );
 
   final String id;
   final String name;
   final String phone;
+  final String whatsappPhone;
+  final String? avatarUrl;
   final String city;
   final List<String> specs;
+  final String description;
+  final String area;
+  final String address;
+  final String workingHours;
+  final List<String> photos;
+  final double? latitude;
+  final double? longitude;
+  final int completedOrdersCount;
+  final int pulledPartsCount;
+
+  double? distanceFrom(Position origin) {
+    if (latitude == null || longitude == null) return null;
+    return Geolocator.distanceBetween(origin.latitude, origin.longitude, latitude!, longitude!);
+  }
 }
 
-class _WorkshopCard extends StatelessWidget {
-  const _WorkshopCard({required this.workshop, required this.onCall, required this.onWhatsApp});
+class WorkshopDirectoryItemCard extends StatelessWidget {
+  const WorkshopDirectoryItemCard({super.key, required this.workshop, required this.onDetails, this.origin});
 
-  final _Workshop workshop;
+  final WorkshopDirectoryItem workshop;
+  final VoidCallback onDetails;
+  final Position? origin;
+
+  @override
+  Widget build(BuildContext context) {
+    final Palette p = Palette.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+      decoration: BoxDecoration(
+        color: p.panel,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: p.line),
+      ),
+      child: Row(
+        children: <Widget>[
+          CircleAvatar(
+            radius: 23,
+            backgroundColor: p.primary.withValues(alpha: .12),
+            backgroundImage: workshop.avatarUrl != null && workshop.avatarUrl!.isNotEmpty
+                ? NetworkImage(workshop.avatarUrl!)
+                : null,
+            child: workshop.avatarUrl == null || workshop.avatarUrl!.isEmpty
+                ? Icon(Icons.home_repair_service_rounded, color: p.primary, size: 22)
+                : null,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Text(
+                  workshop.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: p.text, fontSize: 14, fontWeight: FontWeight.w800),
+                ),
+                if (origin != null && workshop.distanceFrom(origin!) != null) ...<Widget>[
+                  const SizedBox(height: 3),
+                  Row(children: <Widget>[
+                    Icon(Icons.near_me_outlined, size: 13, color: p.primary),
+                    const SizedBox(width: 3),
+                    Text(_formatDistance(workshop.distanceFrom(origin!)!), style: TextStyle(color: p.primary, fontSize: 11, fontWeight: FontWeight.w700)),
+                  ]),
+                ],
+                if (workshop.city.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: 3),
+                  Row(
+                    children: <Widget>[
+                      Icon(Icons.location_on_outlined, size: 13, color: p.muted),
+                      const SizedBox(width: 3),
+                      Flexible(
+                        child: Text(
+                          workshop.city,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: p.muted, fontSize: 11),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 6),
+          TextButton(
+            onPressed: onDetails,
+            style: TextButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: const Text('تفاصيل الورشة', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+String _formatDistance(double meters) => meters < 1000 ? '${meters.round()} متر' : '${(meters / 1000).toStringAsFixed(1)} كم';
+
+class WorkshopDetailsScreen extends StatelessWidget {
+  const WorkshopDetailsScreen({
+    super.key,
+    required this.workshop,
+    required this.onCall,
+    required this.onWhatsApp,
+  });
+
+  final WorkshopDirectoryItem workshop;
   final VoidCallback onCall;
   final VoidCallback onWhatsApp;
 
   @override
   Widget build(BuildContext context) {
     final Palette p = Palette.of(context);
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: p.panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: p.line)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
+    final String location = <String>[workshop.city, workshop.area, workshop.address]
+        .where((value) => value.trim().isNotEmpty).join(' - ');
+    return Scaffold(
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      appBar: AppBar(title: const Text('تفاصيل الورشة')),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Container(width: 46, height: 46, decoration: BoxDecoration(color: p.primary.withValues(alpha: .12), borderRadius: BorderRadius.circular(14)), child: Icon(Icons.home_repair_service_rounded, color: p.primary)),
-              const SizedBox(width: 12),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
-                Text(workshop.name, style: TextStyle(color: p.text, fontSize: 16, fontWeight: FontWeight.w900)),
-                if (workshop.city.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Row(children: <Widget>[Icon(Icons.location_on_outlined, size: 15, color: p.muted), const SizedBox(width: 3), Text(workshop.city, style: TextStyle(color: p.muted, fontSize: 12))])),
-              ])),
+              if (workshop.photos.isNotEmpty) ...<Widget>[
+                SizedBox(
+                  height: 220,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: workshop.photos.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 10),
+                    itemBuilder: (context, index) => ClipRRect(
+                      borderRadius: BorderRadius.circular(18),
+                      child: AspectRatio(
+                        aspectRatio: 1.25,
+                        child: Image.network(
+                          workshop.photos[index],
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => ColoredBox(
+                            color: p.panel,
+                            child: Icon(Icons.home_repair_service_outlined, color: p.muted, size: 42),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 20),
+              ] else ...<Widget>[
+                Container(
+                  height: 150,
+                  width: double.infinity,
+                  decoration: BoxDecoration(color: p.panel, borderRadius: BorderRadius.circular(18)),
+                  child: Icon(Icons.home_repair_service_outlined, color: p.primary, size: 54),
+                ),
+                const SizedBox(height: 20),
+              ],
+              Row(
+                children: <Widget>[
+                  CircleAvatar(
+                    radius: 34,
+                    backgroundColor: p.primary.withValues(alpha: .12),
+                    backgroundImage: workshop.avatarUrl != null && workshop.avatarUrl!.isNotEmpty ? NetworkImage(workshop.avatarUrl!) : null,
+                    child: workshop.avatarUrl == null || workshop.avatarUrl!.isEmpty
+                        ? Icon(Icons.home_repair_service_rounded, color: p.primary, size: 30)
+                        : null,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(workshop.name, style: TextStyle(color: p.text, fontSize: 23, fontWeight: FontWeight.w900))),
+                ],
+              ),
+              if (workshop.city.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 7),
+                  child: Row(children: <Widget>[
+                    Icon(Icons.location_on_outlined, color: p.muted, size: 17),
+                    const SizedBox(width: 5),
+                    Text(workshop.city, style: TextStyle(color: p.muted, fontSize: 14)),
+                  ]),
+                ),
+              if (workshop.specs.isNotEmpty) ...<Widget>[
+                const SizedBox(height: 18),
+                Text('الاختصاصات', style: TextStyle(color: p.text, fontWeight: FontWeight.w800, fontSize: 15)),
+                const SizedBox(height: 9),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: workshop.specs.map((spec) => Chip(
+                    label: Text(spec),
+                    backgroundColor: p.primary.withValues(alpha: .08),
+                    side: BorderSide(color: p.line),
+                  )).toList(),
+                ),
+              ],
+              if (workshop.description.trim().isNotEmpty)
+                _DetailSection(title: 'نبذة عن الورشة', icon: Icons.info_outline_rounded, child: Text(workshop.description, style: TextStyle(color: p.muted, height: 1.7))),
+              if (location.isNotEmpty)
+                _DetailSection(title: 'العنوان', icon: Icons.place_outlined, child: Text(location, style: TextStyle(color: p.muted, height: 1.6))),
+              if (workshop.workingHours.trim().isNotEmpty)
+                _DetailSection(title: 'ساعات العمل', icon: Icons.schedule_rounded, child: Text(workshop.workingHours, style: TextStyle(color: p.muted))),
+              _DetailSection(title: 'رقم الهاتف', icon: Icons.call_outlined, child: Text(workshop.phone, textDirection: TextDirection.ltr, style: TextStyle(color: p.text, fontWeight: FontWeight.w600))),
+              const SizedBox(height: 20),
+              Row(children: <Widget>[
+                Expanded(child: OutlinedButton.icon(onPressed: onCall, icon: const Icon(Icons.call_outlined), label: const Text('اتصال'))),
+                const SizedBox(width: 10),
+                Expanded(child: FilledButton.icon(onPressed: onWhatsApp, icon: const Icon(Icons.chat_rounded), label: const Text('واتساب'))),
+              ]),
             ],
           ),
-          if (workshop.specs.isNotEmpty) Padding(
-            padding: const EdgeInsets.only(top: 13),
-            child: Wrap(spacing: 6, runSpacing: 6, children: workshop.specs.map((s) => Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(color: p.primary.withValues(alpha: .08), borderRadius: BorderRadius.circular(20)),
-              child: Text(s, style: TextStyle(color: p.text, fontSize: 11, fontWeight: FontWeight.w600)),
-            )).toList()),
-          ),
-          const SizedBox(height: 14),
-          Row(children: <Widget>[
-            Expanded(child: OutlinedButton.icon(onPressed: onCall, icon: const Icon(Icons.call_outlined, size: 17), label: const Text('اتصال'))),
-            const SizedBox(width: 8),
-            Expanded(child: FilledButton.icon(onPressed: onWhatsApp, icon: const Icon(Icons.chat_rounded, size: 17), label: const Text('واتساب'))),
-          ]),
-        ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DetailSection extends StatelessWidget {
+  const _DetailSection({required this.title, required this.icon, required this.child});
+
+  final String title;
+  final IconData icon;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final Palette p = Palette.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 20),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(15),
+        decoration: BoxDecoration(color: p.panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: p.line)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Row(children: <Widget>[
+              Icon(icon, size: 18, color: p.primary),
+              const SizedBox(width: 8),
+              Text(title, style: TextStyle(color: p.text, fontWeight: FontWeight.w800)),
+            ]),
+            const SizedBox(height: 10),
+            child,
+          ],
+        ),
       ),
     );
   }

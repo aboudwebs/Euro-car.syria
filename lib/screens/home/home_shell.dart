@@ -1,4 +1,4 @@
-// The signed-in area: five tabs behind a bottom navigation bar, under the web app's glass top bar (wordmark, the
+// The main area: six tabs behind a bottom navigation bar, under the web app's glass top bar (wordmark, the
 // signed-in user and the light / dark switch).
 //
 // Tabs are built the first time they are opened, so the orders and dashboard requests are only made when the
@@ -15,12 +15,12 @@ import '../../widgets/inputs.dart';
 import '../../widgets/part_plate.dart';
 import '../account/account_screen.dart';
 import '../cart/cart_screen.dart';
-import '../catalog/catalog_screen.dart';
 import '../dashboard/dashboard_screen.dart';
 import '../orders/orders_screen.dart';
 import '../account/notifications_screen.dart';
 import '../workshops/workshops_screen.dart';
 import '../../widgets/tx.dart';
+import 'home_screen.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -31,11 +31,12 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   static const List<Widget> _screens = <Widget>[
-    CatalogScreen(),
+    HomeScreen(),
     CartScreen(),
     OrdersScreen(),
     DashboardScreen(),
     AccountScreen(),
+    WorkshopsScreen(),
   ];
 
   /// Tabs that were opened at least once; the others are not built until they are needed.
@@ -66,12 +67,6 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     );
   }
 
-  void _openWorkshops() {
-    Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(builder: (BuildContext context) => const WorkshopsScreen()),
-    );
-  }
-
   void _selectTab(AppState state, int index) {
     FocusManager.instance.primaryFocus?.unfocus();
     state.selectTab(index);
@@ -96,6 +91,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       child: AppBackdrop(
         child: Scaffold(
           backgroundColor: Colors.transparent,
+          extendBody: true,
           body: Column(
             children: <Widget>[
               _TopBar(
@@ -119,52 +115,110 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           ),
           bottomNavigationBar: keyboardOpen
               ? null
-              : DecoratedBox(
-                  decoration: BoxDecoration(border: Border(top: BorderSide(color: p.barLine))),
-                  child: NavigationBar(
-                    selectedIndex: state.isGuest ? 0 : tab,
-                    onDestinationSelected: (int index) {
-                      if (state.isGuest ? index == 1 : index == 5) {
-                        _openWorkshops();
-                      } else {
-                        _selectTab(state, index);
-                      }
-                    },
-                    destinations: <Widget>[
-                      NavigationDestination(
-                        icon: const Icon(Icons.storefront_outlined),
-                        selectedIcon: const Icon(Icons.storefront_rounded),
-                        label: tr('الكتالوج'),
+              : ColoredBox(
+                  color: Colors.transparent,
+                  child: SafeArea(
+                    top: false,
+                    minimum: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(28),
+                        boxShadow: <BoxShadow>[
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: p.isDark ? 0.42 : 0.14),
+                            blurRadius: 22,
+                            offset: const Offset(0, 8),
+                          ),
+                        ],
                       ),
-                      if (!state.isGuest) ...<Widget>[
-                        NavigationDestination(
-                          icon: _CartIcon(count: cartCount, selected: false),
-                          selectedIcon: _CartIcon(count: cartCount, selected: true),
-                          label: tr('السلة'),
+                      child: Material(
+                        elevation: 0,
+                        color: p.barBg,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(28),
+                          side: BorderSide(color: p.barLine),
                         ),
-                        NavigationDestination(
-                          icon: const Icon(Icons.receipt_long_outlined),
-                          selectedIcon: const Icon(Icons.receipt_long_rounded),
-                          label: tr('طلباتي'),
-                        ),
-                        NavigationDestination(
-                          icon: const Icon(Icons.insights_outlined),
-                          selectedIcon: const Icon(Icons.insights_rounded),
-                          label: tr('لوحتي'),
-                        ),
-                        NavigationDestination(
-                          icon: const Icon(Icons.person_outline_rounded),
-                          selectedIcon: const Icon(Icons.person_rounded),
-                          label: tr('حسابي'),
-                        ),
-                      ],
-                      NavigationDestination(
-                        icon: const Icon(Icons.home_repair_service_outlined),
-                        selectedIcon: const Icon(Icons.home_repair_service_rounded),
-                        label: tr('الورشات'),
+                        clipBehavior: Clip.antiAlias,
+                    child: NavigationBarTheme(
+                      data: NavigationBarThemeData(
+                        height: 66,
+                        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+                        indicatorColor: tab == tabAccount
+                            ? Colors.transparent
+                            : p.accent.withValues(alpha: p.isDark ? 0.22 : 0.12),
+                        indicatorShape: const StadiumBorder(),
+                        labelTextStyle: WidgetStateProperty.resolveWith<TextStyle?>((Set<WidgetState> states) {
+                          final bool selected = tab != tabAccount && states.contains(WidgetState.selected);
+                          return TextStyle(
+                            fontFamily: appFont,
+                            fontSize: 11,
+                            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                            color: selected ? p.primary : p.muted,
+                            height: 1.2,
+                          );
+                        }),
+                        iconTheme: WidgetStateProperty.resolveWith<IconThemeData?>((Set<WidgetState> states) {
+                          final bool selected = tab != tabAccount && states.contains(WidgetState.selected);
+                          return IconThemeData(size: 22, color: selected ? p.primary : p.muted);
+                        }),
                       ),
-                    ],
+                      child: NavigationBar(
+                        animationDuration: const Duration(milliseconds: 380),
+                        backgroundColor: Colors.transparent,
+                        surfaceTintColor: Colors.transparent,
+                        shadowColor: Colors.transparent,
+                        elevation: 0,
+                        selectedIndex: state.isGuest
+                            ? (tab == tabWorkshops ? 1 : 0)
+                            : (tab == tabAccount ? 0 : (tab == tabWorkshops ? 4 : tab)),
+                        onDestinationSelected: (int index) {
+                          final int destination = state.isGuest
+                              ? (index == 1 ? tabWorkshops : tabCatalog)
+                              : const <int>[
+                                  tabCatalog,
+                                  tabCart,
+                                  tabOrders,
+                                  tabDashboard,
+                                  tabWorkshops,
+                                ][index];
+                          _selectTab(state, destination);
+                        },
+                        destinations: <Widget>[
+                          NavigationDestination(
+                            icon: const Icon(Icons.home_outlined),
+                            selectedIcon: tab == tabAccount
+                                ? const Icon(Icons.home_outlined)
+                                : const _AnimatedNavIcon(icon: Icons.home_rounded),
+                            label: tr('الرئيسية'),
+                          ),
+                          if (!state.isGuest) ...<Widget>[
+                            NavigationDestination(
+                              icon: _CartIcon(count: cartCount, selected: false),
+                              selectedIcon: _AnimatedCartIcon(count: cartCount),
+                              label: tr('السلة'),
+                            ),
+                            NavigationDestination(
+                              icon: const Icon(Icons.receipt_long_outlined),
+                              selectedIcon: const _AnimatedNavIcon(icon: Icons.receipt_long_rounded),
+                              label: tr('طلباتي'),
+                            ),
+                            NavigationDestination(
+                              icon: const Icon(Icons.insights_outlined),
+                              selectedIcon: const _AnimatedNavIcon(icon: Icons.insights_rounded),
+                              label: tr('لوحتي'),
+                            ),
+                          ],
+                          NavigationDestination(
+                            icon: const Icon(Icons.handyman_outlined),
+                            selectedIcon: const _AnimatedNavIcon(icon: Icons.handyman_rounded),
+                            label: tr('الورشات'),
+                          ),
+                        ],
+                      ),
+                    ),
+                    ),
                   ),
+                ),
                 ),
         ),
       ),
@@ -279,6 +333,43 @@ class _UserChip extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Subtle scale entrance for the active destination icon.
+class _AnimatedNavIcon extends StatelessWidget {
+  const _AnimatedNavIcon({required this.icon});
+
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0.88, end: 1),
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeOutBack,
+      builder: (BuildContext context, double scale, Widget? child) =>
+          Transform.scale(scale: scale, child: child),
+      child: Icon(icon),
+    );
+  }
+}
+
+class _AnimatedCartIcon extends StatelessWidget {
+  const _AnimatedCartIcon({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0.88, end: 1),
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeOutBack,
+      builder: (BuildContext context, double scale, Widget? child) =>
+          Transform.scale(scale: scale, child: child),
+      child: _CartIcon(count: count, selected: true),
     );
   }
 }

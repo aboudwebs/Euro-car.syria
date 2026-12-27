@@ -70,8 +70,8 @@ class PartDetailsScreen extends StatelessWidget {
       child: EmptyState(
         icon: Icons.inventory_2_outlined,
         title: 'القطعة غير موجودة',
-        message: 'ربما لم تعد متاحة في الكتالوج.',
-        actionLabel: 'العودة إلى الكتالوج',
+        message: 'ربما لم تعد متاحة في متجر اليورو.',
+        actionLabel: 'العودة إلى متجر اليورو',
         onAction: () => Navigator.of(context).pop(),
       ),
     );
@@ -94,11 +94,11 @@ class _Details extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
       children: <Widget>[
         Text(
-          part.name,
+          part.displayName,
           style: TextStyle(
             color: p.text,
-            fontSize: 24,
-            fontWeight: FontWeight.w700,
+            fontSize: 25,
+            fontWeight: FontWeight.w800,
             letterSpacing: -0.3,
             height: 1.3,
           ),
@@ -108,14 +108,14 @@ class _Details extends StatelessWidget {
           'تفاصيل القطعة والسعر والتوافق مع السيارات',
           style: TextStyle(color: p.muted, fontSize: 14, height: 1.45),
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 16),
         Panel(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               if (imageUrl != null && isShowableImageUrl(imageUrl)) ...<Widget>[
-                PartImage(url: imageUrl, aspectRatio: 4 / 3, fit: BoxFit.contain, radius: 16),
+                PartImage(url: imageUrl, aspectRatio: 1.42, fit: BoxFit.contain, radius: 18),
                 const SizedBox(height: 16),
               ],
               Row(
@@ -166,9 +166,33 @@ class _Details extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                part.brand,
+                part.displayBrand,
                 style: TextStyle(color: p.text.withValues(alpha: 0.8), fontSize: 15),
               ),
+              if (part.compatibleBrands.isNotEmpty) ...<Widget>[
+                const SizedBox(height: 12),
+                Text(
+                  'الماركات المتوافقة',
+                  style: TextStyle(color: p.text, fontSize: 14, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 7),
+                Wrap(
+                  spacing: 7,
+                  runSpacing: 7,
+                  children: part.compatibleBrands.map((String brand) => Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+                    decoration: BoxDecoration(
+                      color: p.accent.withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: p.accent.withValues(alpha: 0.25)),
+                    ),
+                    child: Text(
+                      brand,
+                      style: TextStyle(color: p.text, fontSize: 13, fontWeight: FontWeight.w600),
+                    ),
+                  )).toList(),
+                ),
+              ],
               if (part.inStock) ...<Widget>[
                 const SizedBox(height: 6),
                 InfoRow(

@@ -2,16 +2,19 @@
 
 import 'package:flutter/material.dart' hide Text;
 
+import '../../core/config.dart';
 import '../../core/models.dart';
 import '../../core/search.dart';
 import '../../core/text_utils.dart';
 import '../../state/app_state.dart';
 import '../../theme/palette.dart';
+import '../../widgets/app_bar.dart';
+import '../../widgets/backdrop.dart';
 import '../../widgets/feedback.dart';
 import '../../widgets/inputs.dart';
 import '../../widgets/search_field.dart';
 import '../../widgets/segmented.dart';
-import '../home/tab_header.dart';
+import '../home/home_screen.dart' show CompactPartCard;
 import '../special/special_request_screen.dart';
 import '../account/vehicles_screen.dart';
 import 'part_card.dart';
@@ -19,8 +22,34 @@ import 'part_details_screen.dart';
 import 'vin_scanner_screen.dart';
 import '../../widgets/tx.dart';
 
+/// Opens the full Catalog screen, optionally pre-filtered by [brand] or [query].
+void openCatalogScreen(
+  BuildContext context, {
+  String brand = '',
+  String query = '',
+}) {
+  Navigator.of(context).push<void>(
+    MaterialPageRoute<void>(
+      builder: (BuildContext routeContext) => CatalogScreen(
+        initialBrand: brand,
+        initialQuery: query,
+        showBackBar: true,
+      ),
+    ),
+  );
+}
+
 class CatalogScreen extends StatefulWidget {
-  const CatalogScreen({super.key});
+  const CatalogScreen({
+    super.key,
+    this.initialBrand = '',
+    this.initialQuery = '',
+    this.showBackBar = false,
+  });
+
+  final String initialBrand;
+  final String initialQuery;
+  final bool showBackBar;
 
   @override
   State<CatalogScreen> createState() => _CatalogScreenState();
@@ -30,6 +59,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
   final TextEditingController _search = TextEditingController();
   String _brand = '';
   String _category = '';
+  bool _gridView = true;
 
   // The last filter run, reused while neither the catalog, the text nor the brand changed (the cart changes
   // often, and re-filtering a long catalog on every tap would be wasted work).
@@ -38,6 +68,15 @@ class _CatalogScreenState extends State<CatalogScreen> {
   String _cachedBrand = '';
   String _cachedCategory = '';
   List<Part> _cachedResult = const <Part>[];
+
+  @override
+  void initState() {
+    super.initState();
+    _brand = widget.initialBrand.trim();
+    if (widget.initialQuery.trim().isNotEmpty) {
+      _search.text = widget.initialQuery.trim();
+    }
+  }
 
   @override
   void dispose() {
@@ -103,9 +142,9 @@ class _CatalogScreenState extends State<CatalogScreen> {
     final Palette p = Palette.of(context);
     final AppState state = AppScope.of(context);
     final List<Part> all = state.parts;
-    final List<String> brands = catalogBrands(all);
+    final List<String> brands = homeBrands.map((BrandShowcaseItem b) => b.name).toList();
     if (_brand.isNotEmpty && !brands.contains(_brand)) {
-      _brand = '';
+      brands.add(_brand);
     }
     final List<String> categories = catalogCategories(all);
     if (_category.isNotEmpty && !categories.contains(_category)) {
@@ -122,22 +161,9 @@ class _CatalogScreenState extends State<CatalogScreen> {
     }
     final List<Part> shown = _filtered(all);
 
-    return Column(
+    final Widget body = Column(
       children: <Widget>[
-        TabHeader(
-          title: 'متجر اليورو',
-          subtitle: 'ابحث برقم القطعة أو رقم الشاصي واحصل على السعر فورًا',
-          actions: <Widget>[
-            if (!state.isGuest)
-              RoundIconButton(
-                onTap: () => openSpecialRequest(context),
-                tooltip: 'طلب قطعة خاصة',
-                icon: Icons.playlist_add_rounded,
-                iconColor: p.primary,
-                size: 44,
-              ),
-          ],
-        ),
+        const SizedBox(height: 8),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
           child: Row(
@@ -145,7 +171,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
               Expanded(
                 child: SearchField(
                   controller: _search,
-                  hint: 'رقم القطعة أو اسمها أو رقم الشاصي (VIN)',
+                  hint: 'اسم القطعة أو رقم القطعة',
                   onChanged: (String value) => setState(() {}),
                   onClear: () {
                     _search.clear();
@@ -202,13 +228,28 @@ class _CatalogScreenState extends State<CatalogScreen> {
           ),
         if (state.partsLoaded)
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Text(
-                shown.length == all.length ? '${all.length} قطعة' : '${shown.length} من ${all.length} قطعة',
-                style: TextStyle(color: p.muted, fontSize: 12.5),
-              ),
+            padding: const EdgeInsets.fromLTRB(20, 2, 16, 6),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    shown.length == all.length ? '${all.length} قطعة' : '${shown.length} من ${all.length} قطعة',
+                    style: TextStyle(color: p.muted, fontSize: 12.5),
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => setState(() => _gridView = !_gridView),
+                  tooltip: _gridView ? 'عرض كقائمة' : 'عرض كشبكة',
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+                  icon: Icon(
+                    _gridView ? Icons.view_agenda_outlined : Icons.grid_view_rounded,
+                    size: 20,
+                    color: p.primary,
+                  ),
+                ),
+              ],
             ),
           ),
         Expanded(
@@ -220,6 +261,33 @@ class _CatalogScreenState extends State<CatalogScreen> {
           ),
         ),
       ],
+    );
+
+    if (!widget.showBackBar) {
+      return body;
+    }
+    return AppBackdrop(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: buildScreenBar(
+          context,
+          'متجر اليورو',
+          actions: <Widget>[
+            if (!state.isGuest)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 12),
+                child: RoundIconButton(
+                  onTap: () => openSpecialRequest(context),
+                  tooltip: 'طلب قطعة خاصة',
+                  icon: Icons.playlist_add_rounded,
+                  iconColor: p.primary,
+                  size: 40,
+                ),
+              ),
+          ],
+        ),
+        body: SafeArea(child: body),
+      ),
     );
   }
 
@@ -237,7 +305,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
               onRetry: () => state.loadParts(),
             )
           else
-            const LoadingBlock(message: 'جارٍ تحميل الكتالوج...'),
+            const LoadingBlock(message: 'جارٍ تحميل متجر اليورو...'),
         ],
       );
     }
@@ -258,7 +326,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
         Padding(
           padding: const EdgeInsets.only(bottom: 10),
           child: NoticeBanner(
-            message: 'هذا يبدو رقم شاصي (VIN). لا يمكن البحث في الكتالوج بهذا الرقم، لذلك نعرض كل القطع. '
+            message: 'هذا يبدو رقم شاصي (VIN). لا يمكن البحث في متجر اليورو بهذا الرقم، لذلك نعرض كل القطع. '
                 'أرسله مع طلب خاص لنؤمّن لك القطعة المطابقة لسيارتك.',
             onRetry: () => openSpecialRequest(context, partNumber: query.toUpperCase()),
             retryLabel: 'طلب خاص',
@@ -266,16 +334,68 @@ class _CatalogScreenState extends State<CatalogScreen> {
         ),
     ];
 
+    if (shown.isEmpty) {
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+        children: <Widget>[
+          ...top,
+          _emptyResult(state, query),
+        ],
+      );
+    }
+
+    if (_gridView) {
+      final int rowCount = (shown.length / 2).ceil();
+      return ListView.builder(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+        itemCount: top.length + rowCount,
+        itemBuilder: (BuildContext context, int index) {
+          if (index < top.length) {
+            return top[index];
+          }
+          final int pairIndex = (index - top.length) * 2;
+          final Part left = shown[pairIndex];
+          final Part? right = pairIndex + 1 < shown.length ? shown[pairIndex + 1] : null;
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Expanded(
+                    child: CompactPartCard(
+                      key: ValueKey<String>(left.id),
+                      part: left,
+                      onTap: () => _openDetails(left),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: right == null
+                        ? const SizedBox.shrink()
+                        : CompactPartCard(
+                            key: ValueKey<String>(right.id),
+                            part: right,
+                            onTap: () => _openDetails(right),
+                          ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      );
+    }
+
     return ListView.builder(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-      itemCount: top.length + (shown.isEmpty ? 1 : shown.length),
+      itemCount: top.length + shown.length,
       itemBuilder: (BuildContext context, int index) {
         if (index < top.length) {
           return top[index];
-        }
-        if (shown.isEmpty) {
-          return _emptyResult(state, query);
         }
         final Part part = shown[index - top.length];
         return Padding(
@@ -296,13 +416,13 @@ class _CatalogScreenState extends State<CatalogScreen> {
       return EmptyState(
         icon: Icons.search_off_rounded,
         title: 'لا توجد قطع مطابقة',
-        message: 'يمكنك متابعة تصفح الكتالوج أو تسجيل الدخول للوصول إلى الطلبات والشراء.',
+        message: 'يمكنك متابعة تصفح متجر اليورو أو تسجيل الدخول للوصول إلى الطلبات والشراء.',
       );
     }
     if (state.parts.isEmpty) {
       return EmptyState(
         icon: Icons.inventory_2_outlined,
-        title: 'لا توجد قطع في الكتالوج حالياً',
+        title: 'لا توجد قطع في متجر اليورو حالياً',
         message: 'اسحب للأسفل للتحديث، أو ارفع طلباً خاصاً لما تحتاجه.',
         actionLabel: 'ارفعها كطلب خاص',
         onAction: () => openSpecialRequest(context),

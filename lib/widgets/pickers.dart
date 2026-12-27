@@ -154,8 +154,3 @@ Future<bool> openExternalUrl(String url) async {
     return false;
   }
 }
-
-/// WhatsApp chat with Euro Parts support, with the same greeting the web app uses.
-String supportUrl() {
-  return 'https://wa.me/$supportWhatsApp?text=${Uri.encodeComponent(supportMessage)}';
-}

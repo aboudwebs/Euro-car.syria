@@ -695,4 +695,5 @@ const Map<String, String> enTexts = <String, String>{
   'يرجى إدخال اسم المرسل كما يظهر في تطبيق شام كاش.': 'Please enter the sender name as shown in the Sham Cash app.',
   'يرجى إدخال رقم عملية شام كاش.': 'Please enter the Sham Cash transaction number.',
   'يرجى إدخال اسم المرسل في شام كاش.': 'Please enter the Sham Cash sender name.',
+  'أهلاً بك في اليورو — توصيل مجاني لكل المحافظات': 'Welcome to EURO — Free delivery across all governorates',
 };

@@ -223,8 +223,11 @@ void main() {
     await tester.pumpWidget(EuroApp(store: store, httpClient: server.client));
     await _settle(tester);
 
+    final Finder homeScroll = find.descendant(of: find.byType(HomeScreen), matching: find.byType(Scrollable)).first;
     final Finder jaguarCard = find.bySemanticsLabel('Jaguar');
+    await tester.scrollUntilVisible(find.text('مختارات متجر اليورو'), 200, scrollable: homeScroll);
     await tester.ensureVisible(jaguarCard);
+    await _settle(tester);
     await tester.tap(jaguarCard);
     await _settle(tester);
 
@@ -486,6 +489,35 @@ void main() {
     expect(find.byType(CatalogScreen), findsNothing);
     expect(find.text('طريقة الدفع'), findsOneWidget);
     expect(find.text('إجمالي الطلب'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('floating liquid glass welcome banner shows once on first HomeScreen visit and auto-dismisses cleanly', (WidgetTester tester) async {
+    _usePhoneScreen(tester);
+    final Map<String, dynamic> account = workshopJson();
+    final FakeServer server = _signedInServer(account);
+    final MemoryStore store = MemoryStore(<String, String>{tokenKey: 'tok-1', userKey: jsonEncode(account)});
+    await tester.pumpWidget(EuroApp(store: store, httpClient: server.client));
+    await _settle(tester);
+
+    const String bannerText = 'أهلاً بك في اليورو — توصيل مجاني لكل المحافظات';
+    expect(find.text(bannerText), findsOneWidget);
+    expect(find.byType(BackdropFilter), findsWidgets);
+    expect(await store.read(HomeScreen.welcomeGlassBannerSeenKey), '1');
+
+    // Wait past the 3.2s display duration + 340ms reverse animation.
+    await tester.pump(const Duration(milliseconds: 3300));
+    await tester.pumpAndSettle();
+    expect(find.text(bannerText), findsNothing);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+
+    // Second launch with the same store must not show the welcome banner again.
+    await tester.pumpWidget(EuroApp(store: store, httpClient: _signedInServer(account).client));
+    await _settle(tester);
+    expect(find.text(bannerText), findsNothing);
 
     await tester.pumpWidget(const SizedBox.shrink());
   });

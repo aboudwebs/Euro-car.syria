@@ -8,13 +8,19 @@
 // 5. Top Workshops Leaderboard (الورشات الأكثر سحباً with #1 Gold / #2 Silver / #3 Bronze badges)
 // 6. Bottom Support & Special Request Cards (ما لقيت القطعة؟ + دليل المستخدم)
 
+import 'dart:async';
+import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart' hide Text;
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/config.dart';
 import '../../core/format.dart';
 import '../../core/i18n.dart';
 import '../../core/models.dart';
+import '../../core/session_store.dart';
 import '../../state/app_state.dart';
 import '../../theme/palette.dart';
 import '../../widgets/feedback.dart';
@@ -35,19 +41,117 @@ enum HeroSearchTab { part, vin, model }
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
+  static const String welcomeGlassBannerSeenKey = 'has_seen_welcome_glass_banner';
+
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   final TextEditingController _search = TextEditingController();
   HeroSearchTab _searchTab = HeroSearchTab.part;
   String _selectedBrand = '';
   String _selectedModel = '';
   String _selectedYear = '';
 
+  late final AnimationController _entranceController;
+  late final Animation<double> _searchEntrance;
+  late final Animation<double> _carouselEntrance;
+  late final Animation<double> _brandsEntrance;
+
+  late final AnimationController _bannerController;
+  late final CurvedAnimation _bannerCurved;
+  Timer? _bannerTimer;
+  bool _bannerChecked = false;
+  bool _showWelcomeBanner = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _entranceController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 650),
+    );
+    _searchEntrance = CurvedAnimation(
+      parent: _entranceController,
+      curve: const Interval(0.0, 0.55, curve: Curves.easeOutCubic),
+    );
+    _carouselEntrance = CurvedAnimation(
+      parent: _entranceController,
+      curve: const Interval(0.18, 0.78, curve: Curves.easeOutCubic),
+    );
+    _brandsEntrance = CurvedAnimation(
+      parent: _entranceController,
+      curve: const Interval(0.36, 1.0, curve: Curves.easeOutCubic),
+    );
+    _bannerController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 340),
+    );
+    _bannerCurved = CurvedAnimation(
+      parent: _bannerController,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    );
+    unawaited(_entranceController.forward());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_bannerChecked) {
+      _bannerChecked = true;
+      unawaited(_maybeShowWelcomeBanner());
+    }
+  }
+
+  Future<void> _maybeShowWelcomeBanner() async {
+    final SessionStore store = AppScope.read(context).store;
+    String? seen;
+    try {
+      seen = await store.read(HomeScreen.welcomeGlassBannerSeenKey);
+    } catch (_) {
+      seen = null;
+    }
+    if (!mounted || seen == '1') {
+      return;
+    }
+    try {
+      await store.write(HomeScreen.welcomeGlassBannerSeenKey, '1');
+    } catch (_) {
+      // Non-fatal: still display the welcome banner for this visit.
+    }
+    if (!mounted) {
+      return;
+    }
+    setState(() => _showWelcomeBanner = true);
+    unawaited(_bannerController.forward());
+    _bannerTimer?.cancel();
+    _bannerTimer = Timer(const Duration(milliseconds: 3200), _dismissWelcomeBanner);
+  }
+
+  void _dismissWelcomeBanner() {
+    _bannerTimer?.cancel();
+    _bannerTimer = null;
+    if (!mounted || !_showWelcomeBanner) {
+      return;
+    }
+    unawaited(
+      _bannerController.reverse().whenComplete(() {
+        if (mounted) {
+          setState(() => _showWelcomeBanner = false);
+        }
+      }),
+    );
+  }
+
   @override
   void dispose() {
+    _bannerTimer?.cancel();
+    _bannerTimer = null;
+    _bannerCurved.dispose();
+    _bannerController.dispose();
+    _entranceController.dispose();
     _search.dispose();
     super.dispose();
   }
@@ -228,79 +332,226 @@ class _HomeScreenState extends State<HomeScreen> {
     final List<Part> preview = _previewParts(state.parts);
     final List<WorkshopDirectoryItem> workshops = state.topWorkshops;
 
-    return RefreshIndicator(
-      color: p.accent,
-      backgroundColor: p.panel,
-      onRefresh: () => Future.wait<void>(<Future<void>>[
-        state.loadParts(),
-        state.loadWorkshops(),
-      ]),
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 104),
-        children: <Widget>[
-          _HeroSearchCard(
-            controller: _search,
-            activeTab: _searchTab,
-            hint: _searchHint,
-            selectedBrand: _selectedBrand,
-            selectedModel: _selectedModel,
-            selectedYear: _selectedYear,
-            onTabChanged: (HeroSearchTab tab) => setState(() => _searchTab = tab),
-            onChanged: (_) => setState(() {}),
-            onClear: () {
-              _search.clear();
-              setState(() {});
-            },
-            onScan: _scanVin,
-            onPickBrand: _pickBrand,
-            onPickModel: _pickModel,
-            onPickYear: _pickYear,
-            onSubmit: () => _runSearch(),
+    return Column(
+      children: <Widget>[
+        if (_showWelcomeBanner)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
+            child: _FloatingWelcomeGlassBanner(
+              animation: _bannerCurved,
+              onDismiss: _dismissWelcomeBanner,
+            ),
           ),
-          const SizedBox(height: 16),
-          _HeroCarouselBanner(
-            onExploreCatalog: () => openCatalogScreen(context),
-            onVinGuideAction: () {
-              setState(() => _searchTab = HeroSearchTab.vin);
-              _scanVin();
-            },
+        Expanded(
+          child: RefreshIndicator(
+            color: p.accent,
+            backgroundColor: p.panel,
+            onRefresh: () => Future.wait<void>(<Future<void>>[
+              state.loadParts(),
+              state.loadWorkshops(),
+            ]),
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 104),
+              children: <Widget>[
+                _StaggeredSlideFade(
+                  animation: _searchEntrance,
+                  child: _HeroSearchCard(
+                    controller: _search,
+                    activeTab: _searchTab,
+                    hint: _searchHint,
+                    selectedBrand: _selectedBrand,
+                    selectedModel: _selectedModel,
+                    selectedYear: _selectedYear,
+                    onTabChanged: (HeroSearchTab tab) {
+                      if (tab != _searchTab) {
+                        unawaited(HapticFeedback.selectionClick());
+                        setState(() => _searchTab = tab);
+                      }
+                    },
+                    onChanged: (_) => setState(() {}),
+                    onClear: () {
+                      _search.clear();
+                      setState(() {});
+                    },
+                    onScan: _scanVin,
+                    onPickBrand: _pickBrand,
+                    onPickModel: _pickModel,
+                    onPickYear: _pickYear,
+                    onSubmit: () => _runSearch(),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                _StaggeredSlideFade(
+                  animation: _carouselEntrance,
+                  child: _HeroCarouselBanner(
+                    onExploreCatalog: () => openCatalogScreen(context),
+                    onVinGuideAction: () {
+                      setState(() => _searchTab = HeroSearchTab.vin);
+                      _scanVin();
+                    },
+                  ),
+                ),
+                const SizedBox(height: 22),
+                _StaggeredSlideFade(
+                  animation: _brandsEntrance,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      const _SectionHeading(title: 'الماركات المتوفرة'),
+                      const SizedBox(height: 10),
+                      _BrandsGrid(
+                        onSelectBrand: (String brand) {
+                          unawaited(HapticFeedback.selectionClick());
+                          openCatalogScreen(context, brand: brand);
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 22),
+                _SectionHeading(
+                  title: 'مختارات متجر اليورو',
+                  actionLabel: 'عرض المزيد',
+                  onAction: () => openCatalogScreen(context),
+                ),
+                const SizedBox(height: 10),
+                _CatalogPreviewSection(
+                  state: state,
+                  parts: preview,
+                  onOpenPart: _openDetails,
+                  onViewMore: () => openCatalogScreen(context),
+                ),
+                const SizedBox(height: 22),
+                const _SectionHeading(title: 'الورشات الأكثر سحباً'),
+                const SizedBox(height: 10),
+                _WorkshopsLeaderboard(
+                  state: state,
+                  workshops: workshops,
+                  onOpenWorkshop: _openWorkshopDetails,
+                ),
+                const SizedBox(height: 22),
+                _BottomActionCards(
+                  isGuest: state.isGuest,
+                  onSpecialRequest: () => _openSpecialRequestOrLogin(state),
+                  onUserGuide: () => _showUserGuideSheet(context),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 22),
-          const _SectionHeading(title: 'الماركات المتوفرة'),
-          const SizedBox(height: 10),
-          _BrandsGrid(
-            onSelectBrand: (String brand) => openCatalogScreen(context, brand: brand),
+        ),
+      ],
+    );
+  }
+}
+
+class _StaggeredSlideFade extends StatelessWidget {
+  const _StaggeredSlideFade({
+    required this.animation,
+    required this.child,
+  });
+
+  final Animation<double> animation;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: animation,
+      builder: (BuildContext context, Widget? inner) {
+        final double t = animation.value.clamp(0.0, 1.0);
+        return Opacity(
+          opacity: t,
+          child: Transform.translate(
+            offset: Offset(0, 14.0 * (1.0 - t)),
+            child: inner,
           ),
-          const SizedBox(height: 22),
-          _SectionHeading(
-            title: 'مختارات متجر اليورو',
-            actionLabel: 'عرض المزيد',
-            onAction: () => openCatalogScreen(context),
+        );
+      },
+      child: child,
+    );
+  }
+}
+
+class _FloatingWelcomeGlassBanner extends StatelessWidget {
+  const _FloatingWelcomeGlassBanner({
+    required this.animation,
+    required this.onDismiss,
+  });
+
+  final Animation<double> animation;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final Palette p = Palette.of(context);
+    return SizeTransition(
+      sizeFactor: animation,
+      alignment: Alignment.topCenter,
+      child: FadeTransition(
+        opacity: animation,
+        child: Center(
+          child: GestureDetector(
+            onTap: onDismiss,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(20),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: p.isDark ? const Color(0xCC0D1B31) : const Color(0xE0FFFFFF),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: p.isDark ? const Color(0x3D66B2FF) : const Color(0x99A9C8F5),
+                    ),
+                    boxShadow: <BoxShadow>[
+                      BoxShadow(
+                        color: p.isDark ? const Color(0x45000000) : const Color(0x1E0A4DA2),
+                        blurRadius: 18,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Container(
+                        width: 26,
+                        height: 26,
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: <Color>[Color(0xFF0A84FF), Color(0xFFD99B26)],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          borderRadius: BorderRadius.circular(9),
+                        ),
+                        child: const Icon(Icons.auto_awesome_rounded, color: Colors.white, size: 15),
+                      ),
+                      const SizedBox(width: 10),
+                      Flexible(
+                        child: Text(
+                          'أهلاً بك في اليورو — توصيل مجاني لكل المحافظات',
+                          style: TextStyle(
+                            color: p.text,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            height: 1.35,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Icon(Icons.close_rounded, color: p.muted, size: 16),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           ),
-          const SizedBox(height: 10),
-          _CatalogPreviewSection(
-            state: state,
-            parts: preview,
-            onOpenPart: _openDetails,
-            onViewMore: () => openCatalogScreen(context),
-          ),
-          const SizedBox(height: 22),
-          const _SectionHeading(title: 'الورشات الأكثر سحباً'),
-          const SizedBox(height: 10),
-          _WorkshopsLeaderboard(
-            state: state,
-            workshops: workshops,
-            onOpenWorkshop: _openWorkshopDetails,
-          ),
-          const SizedBox(height: 22),
-          _BottomActionCards(
-            isGuest: state.isGuest,
-            onSpecialRequest: () => _openSpecialRequestOrLogin(state),
-            onUserGuide: () => _showUserGuideSheet(context),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -1025,133 +1276,257 @@ class _HeroBannerSlide {
   final VoidCallback? onTap;
 }
 
-class _HeroCarouselCard extends StatelessWidget {
+class _HeroCarouselCard extends StatefulWidget {
   const _HeroCarouselCard({required this.slide});
 
   final _HeroBannerSlide slide;
 
   @override
+  State<_HeroCarouselCard> createState() => _HeroCarouselCardState();
+}
+
+class _HeroCarouselCardState extends State<_HeroCarouselCard> with TickerProviderStateMixin {
+  late final AnimationController _sheenController;
+  late final AnimationController _springController;
+
+  double _tiltX = 0.0;
+  double _tiltY = 0.0;
+  double _scale = 1.0;
+  double _springStartX = 0.0;
+  double _springStartY = 0.0;
+  double _springStartScale = 1.0;
+
+  @override
+  void initState() {
+    super.initState();
+    _sheenController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2000),
+    );
+    _springController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 280),
+    )..addListener(() {
+        final double t = Curves.easeOutBack.transform(_springController.value).clamp(0.0, 1.25);
+        setState(() {
+          _tiltX = _springStartX * (1.0 - t);
+          _tiltY = _springStartY * (1.0 - t);
+          _scale = _springStartScale + (1.0 - _springStartScale) * t.clamp(0.0, 1.0);
+        });
+      });
+    unawaited(_sheenController.forward());
+  }
+
+  @override
+  void dispose() {
+    _sheenController.dispose();
+    _springController.dispose();
+    super.dispose();
+  }
+
+  void _updateTilt(Offset localPosition) {
+    final RenderObject? ro = context.findRenderObject();
+    if (ro is! RenderBox || !ro.hasSize || ro.size.width <= 0 || ro.size.height <= 0) {
+      return;
+    }
+    _springController.stop();
+    final double nx = ((localPosition.dx / ro.size.width) * 2.0 - 1.0).clamp(-1.0, 1.0);
+    final double ny = ((localPosition.dy / ro.size.height) * 2.0 - 1.0).clamp(-1.0, 1.0);
+    setState(() {
+      _tiltY = -nx * 0.055;
+      _tiltX = ny * 0.045;
+      _scale = 0.988;
+    });
+  }
+
+  void _releaseTilt({bool replaySheen = false}) {
+    _springStartX = _tiltX;
+    _springStartY = _tiltY;
+    _springStartScale = _scale;
+    unawaited(_springController.forward(from: 0.0));
+    if (replaySheen && !_sheenController.isAnimating) {
+      unawaited(_sheenController.forward(from: 0.0));
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final _HeroBannerSlide slide = widget.slide;
     final String? ctaLabel = slide.ctaLabel;
     final IconData? ctaIcon = slide.ctaIcon;
     final VoidCallback? onTap = slide.onTap;
     final bool hasCta = ctaLabel != null && onTap != null;
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: const Color(0xFF061329),
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: const <BoxShadow>[
-          BoxShadow(
-            color: Color(0x30007AFF),
-            blurRadius: 18,
-            offset: Offset(0, 7),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(22),
-        child: Stack(
-          fit: StackFit.expand,
-          children: <Widget>[
-            Image.asset(
-              'assets/images/hero_euro_card.png',
-              width: double.infinity,
-              height: double.infinity,
-              fit: BoxFit.cover,
-              filterQuality: FilterQuality.high,
-            ),
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: AlignmentDirectional.topStart,
-                  end: AlignmentDirectional.bottomEnd,
-                  colors: <Color>[
-                    Color(0x55041024),
-                    Color(0x28061B3A),
-                  ],
-                ),
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: (PointerDownEvent event) => _updateTilt(event.localPosition),
+      onPointerMove: (PointerMoveEvent event) => _updateTilt(event.localPosition),
+      onPointerUp: (_) => _releaseTilt(replaySheen: true),
+      onPointerCancel: (_) => _releaseTilt(),
+      child: Transform(
+        alignment: Alignment.center,
+        transform: Matrix4.identity()
+          ..setEntry(3, 2, 0.001)
+          ..rotateX(_tiltX)
+          ..rotateY(_tiltY)
+          ..scaleByDouble(_scale, _scale, 1.0, 1.0),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: const Color(0xFF061329),
+            borderRadius: BorderRadius.circular(22),
+            boxShadow: const <BoxShadow>[
+              BoxShadow(
+                color: Color(0x30007AFF),
+                blurRadius: 18,
+                offset: Offset(0, 7),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 13, 16, 13),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: hasCta ? MainAxisAlignment.spaceBetween : MainAxisAlignment.start,
-                children: <Widget>[
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.16),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: Colors.white.withValues(alpha: 0.24)),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: <Widget>[
-                            Icon(slide.badgeIcon, color: Colors.white, size: 13.5),
-                            const SizedBox(width: 5),
-                            Text(
-                              slide.badge,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w700,
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(22),
+            child: Stack(
+              fit: StackFit.expand,
+              children: <Widget>[
+                Image.asset(
+                  'assets/images/hero_euro_card.png',
+                  width: double.infinity,
+                  height: double.infinity,
+                  fit: BoxFit.cover,
+                  filterQuality: FilterQuality.high,
+                ),
+                const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: AlignmentDirectional.topStart,
+                      end: AlignmentDirectional.bottomEnd,
+                      colors: <Color>[
+                        Color(0x55041024),
+                        Color(0x28061B3A),
+                      ],
+                    ),
+                  ),
+                ),
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: AnimatedBuilder(
+                      animation: _sheenController,
+                      builder: (BuildContext context, Widget? _) {
+                        final double v = Curves.easeInOutCubic.transform(_sheenController.value);
+                        if (v <= 0.0 || v >= 1.0) {
+                          return const SizedBox.shrink();
+                        }
+                        final double shift = -1.3 + 2.6 * v;
+                        return FractionalTranslation(
+                          translation: Offset(shift, 0),
+                          child: Transform.rotate(
+                            angle: -math.pi / 7,
+                            child: Center(
+                              child: Container(
+                                width: 130,
+                                height: 340,
+                                decoration: const BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.centerLeft,
+                                    end: Alignment.centerRight,
+                                    colors: <Color>[
+                                      Color(0x00FFFFFF),
+                                      Color(0x164DA3FF),
+                                      Color(0x22F6CE72),
+                                      Color(0x14FFFFFF),
+                                      Color(0x00FFFFFF),
+                                    ],
+                                    stops: <double>[0.0, 0.28, 0.5, 0.72, 1.0],
+                                  ),
+                                ),
                               ),
                             ),
-                          ],
-                        ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 13, 16, 13),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: hasCta ? MainAxisAlignment.spaceBetween : MainAxisAlignment.start,
+                    children: <Widget>[
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(color: Colors.white.withValues(alpha: 0.24)),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                Icon(slide.badgeIcon, color: Colors.white, size: 13.5),
+                                const SizedBox(width: 5),
+                                Text(
+                                  slide.badge,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          SizedBox(height: hasCta ? 8 : 14),
+                          Text(
+                            slide.title,
+                            maxLines: 2,
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: hasCta ? 15.5 : 17.5,
+                              fontWeight: FontWeight.w800,
+                              height: 1.25,
+                            ),
+                          ),
+                          SizedBox(height: hasCta ? 4 : 8),
+                          Text(
+                            slide.subtitle,
+                            maxLines: hasCta ? 3 : 4,
+                            style: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.92),
+                              fontSize: hasCta ? 12 : 13,
+                              height: 1.45,
+                            ),
+                          ),
+                        ],
                       ),
-                      SizedBox(height: hasCta ? 8 : 14),
-                      Text(
-                        slide.title,
-                        maxLines: 2,
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: hasCta ? 15.5 : 17.5,
-                          fontWeight: FontWeight.w800,
-                          height: 1.25,
+                      if (hasCta)
+                        FilledButton.icon(
+                          onPressed: onTap,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: Colors.white,
+                            foregroundColor: const Color(0xFF0A4DA2),
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                            minimumSize: const Size(0, 38),
+                            shape: const StadiumBorder(),
+                            textStyle: const TextStyle(
+                              fontFamily: appFont,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          icon: Icon(ctaIcon ?? Icons.arrow_forward_rounded, size: 17),
+                          label: Text(ctaLabel),
                         ),
-                      ),
-                      SizedBox(height: hasCta ? 4 : 8),
-                      Text(
-                        slide.subtitle,
-                        maxLines: hasCta ? 3 : 4,
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.92),
-                          fontSize: hasCta ? 12 : 13,
-                          height: 1.45,
-                        ),
-                      ),
                     ],
                   ),
-                  if (hasCta)
-                    FilledButton.icon(
-                      onPressed: onTap,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        foregroundColor: const Color(0xFF0A4DA2),
-                        elevation: 0,
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                        minimumSize: const Size(0, 38),
-                        shape: const StadiumBorder(),
-                        textStyle: const TextStyle(
-                          fontFamily: appFont,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      icon: Icon(ctaIcon ?? Icons.arrow_forward_rounded, size: 17),
-                      label: Text(ctaLabel),
-                    ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

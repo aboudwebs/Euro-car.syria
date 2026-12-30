@@ -6,6 +6,7 @@ import '../../core/api_client.dart';
 import '../../core/i18n.dart';
 import '../../state/app_state.dart';
 import '../../theme/palette.dart';
+import '../../widgets/feedback.dart';
 import '../home/tab_header.dart';
 
 class WorkshopsScreen extends StatefulWidget {
@@ -200,7 +201,12 @@ class WorkshopDirectoryItemsScreenState extends State<WorkshopsScreen> {
             child: _loading
                 ? ListView(
                     physics: const AlwaysScrollableScrollPhysics(),
-                    children: const <Widget>[SizedBox(height: 150), Center(child: CircularProgressIndicator())],
+                    children: const <Widget>[
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(16, 8, 16, 24),
+                        child: LoadingBlock(message: 'جارٍ تحميل دليل الورشات...'),
+                      ),
+                    ],
                   )
                 : _error != null
                     ? ListView(
@@ -344,7 +350,7 @@ class WorkshopDirectoryItemCard extends StatelessWidget {
             radius: 23,
             backgroundColor: p.primary.withValues(alpha: .12),
             backgroundImage: workshop.avatarUrl != null && workshop.avatarUrl!.isNotEmpty
-                ? NetworkImage(workshop.avatarUrl!)
+                ? ResizeImage(NetworkImage(workshop.avatarUrl!), width: 138, height: 138)
                 : null,
             child: workshop.avatarUrl == null || workshop.avatarUrl!.isEmpty
                 ? Icon(Icons.home_repair_service_rounded, color: p.primary, size: 22)

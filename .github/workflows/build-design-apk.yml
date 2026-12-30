@@ -14,28 +14,6 @@ on:
         required: true
         default: false
         type: boolean
-  push:
-    branches:
-      - main
-    paths:
-      - '**.dart'
-      - 'test/**'
-      - 'pubspec.yaml'
-      - 'pubspec.lock'
-      - 'assets/**'
-      - 'branding/**'
-      - 'tool/**'
-      - '.github/workflows/build-design-apk.yml'
-  pull_request:
-    branches:
-      - main
-    paths:
-      - '**.dart'
-      - 'test/**'
-      - 'pubspec.yaml'
-      - 'assets/**'
-      - 'branding/**'
-      - 'tool/**'
 
 # The build runs third-party actions and project scripts, so its token is read-only. Only the small `publish` job at
 # the end can write releases, and it runs no project code (it only downloads the verified artifact).

@@ -301,12 +301,12 @@ void main() {
   });
 
   group('retries', () {
-    test('a GET is retried once after a 503 and then succeeds', () async {
+    test('a GET uses a third attempt after two transient 503 responses', () async {
       final FakeServer server = FakeServer();
       int calls = 0;
       server.on('GET', '/api/parts', (http.Request _) {
         calls++;
-        return calls == 1
+        return calls < 3
             ? jsonResponse(<String, dynamic>{'error': 'waking up'}, 503)
             : jsonResponse(<String, dynamic>{'parts': <Object>[]});
       });
@@ -315,20 +315,20 @@ void main() {
       final Map<String, dynamic> data = await api.getJson('/api/parts');
 
       expect(data['parts'], isEmpty);
-      expect(calls, 2);
+      expect(calls, 3);
     });
 
-    test('a GET gives up after the second 503', () async {
+    test('a GET gives up after the third 503', () async {
       final FakeServer server = FakeServer()
         ..reply('GET', '/api/parts', <String, dynamic>{'error': 'still asleep'}, 503);
       final ApiClient api = makeClient(server);
 
       await expectLater(api.getJson('/api/parts'), throwsA(apiError(status: 503, message: 'still asleep')));
 
-      expect(server.requests, hasLength(2));
+      expect(server.requests, hasLength(3));
     });
 
-    test('a GET is retried once after a connection failure', () async {
+    test('a GET is retried after a connection failure', () async {
       final FakeServer server = FakeServer();
       int calls = 0;
       server.on('GET', '/api/parts', (http.Request _) {
@@ -345,7 +345,7 @@ void main() {
       expect(calls, 2);
     });
 
-    test('two connection failures in a row give a network error', () async {
+    test('three connection failures in a row give a network error', () async {
       final FakeServer server = FakeServer()
         ..on('GET', '/api/parts', (http.Request _) => throw http.ClientException('offline'));
       final ApiClient api = makeClient(server);
@@ -355,7 +355,7 @@ void main() {
         throwsA(apiError(network: true, message: networkErrorMessage)),
       );
 
-      expect(server.requests, hasLength(2));
+      expect(server.requests, hasLength(3));
     });
 
     test('a 500 is a real server error and is not retried', () async {

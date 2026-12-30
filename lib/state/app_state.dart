@@ -64,6 +64,8 @@ class AppState extends ChangeNotifier {
   ThemeMode _themeMode = ThemeMode.light;
 
   List<Part> _parts = const <Part>[];
+  Future<void>? _partsLoadFuture;
+  Future<void>? _workshopsLoadFuture;
   bool _partsLoading = false;
   bool _partsLoaded = false;
   String? _partsError;
@@ -1069,7 +1071,10 @@ class AppState extends ChangeNotifier {
   // ---------------------------------------------------------------- catalog
 
   Future<void> loadParts({bool silent = false}) {
-    return _runLoad<List<Part>>(
+    final Future<void>? inFlight = _partsLoadFuture;
+    if (inFlight != null) return inFlight;
+    late final Future<void> request;
+    request = _runLoad<List<Part>>(
       silent: silent,
       allowGuest: true,
       hasData: _partsLoaded,
@@ -1089,11 +1094,18 @@ class AppState extends ChangeNotifier {
         _partsLoading = loading;
         _partsError = error;
       },
-    );
+    ).whenComplete(() {
+      if (identical(_partsLoadFuture, request)) _partsLoadFuture = null;
+    });
+    _partsLoadFuture = request;
+    return request;
   }
 
   Future<void> loadWorkshops({bool silent = false}) {
-    return _runLoad<List<WorkshopDirectoryItem>>(
+    final Future<void>? inFlight = _workshopsLoadFuture;
+    if (inFlight != null) return inFlight;
+    late final Future<void> request;
+    request = _runLoad<List<WorkshopDirectoryItem>>(
       silent: silent,
       allowGuest: true,
       hasData: _workshopsLoaded,
@@ -1112,7 +1124,11 @@ class AppState extends ChangeNotifier {
         _workshopsLoading = loading;
         _workshopsError = error;
       },
-    );
+    ).whenComplete(() {
+      if (identical(_workshopsLoadFuture, request)) _workshopsLoadFuture = null;
+    });
+    _workshopsLoadFuture = request;
+    return request;
   }
 
   // ---------------------------------------------------------------- cart

@@ -35,20 +35,29 @@ class WorkshopDirectoryItemsScreenState extends State<WorkshopsScreen> {
     super.dispose();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool force = false}) async {
     if (mounted) setState(() { _loading = true; _error = null; });
+    final AppState state = AppScope.read(context);
     try {
-      final AppState state = AppScope.read(context);
-      final Map<String, dynamic> data = await state.api.getJson('/api/workshops', auth: false);
-      final Object? raw = data['workshops'];
-      final List<WorkshopDirectoryItem> items = raw is List
-          ? raw.whereType<Map<String, dynamic>>().map(WorkshopDirectoryItem.fromJson).where((w) => w.name.isNotEmpty && w.phone.isNotEmpty).toList()
-          : <WorkshopDirectoryItem>[];
-      if (mounted) setState(() { _workshops = items; _loading = false; });
-    } on ApiException catch (e) {
-      if (mounted) setState(() { _error = e.message; _loading = false; });
-    } catch (_) {
-      if (mounted) setState(() { _error = 'تعذر تحميل الورشات. تحقق من الاتصال وحاول مجدداً.'; _loading = false; });
+      // Reuse the shared AppState result instead of fetching the same public directory again.
+      // Concurrent callers are coalesced by AppState.loadWorkshops().
+      if (force || !state.workshopsLoaded) {
+        await state.loadWorkshops();
+      }
+      if (!mounted) return;
+      setState(() {
+        _workshops = state.workshops;
+        _error = state.workshopsError;
+        _loading = state.workshopsLoading;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = error is ApiException
+            ? error.message
+            : 'تعذر تحميل الورشات. تحقق من الاتصال وحاول مجدداً.';
+        _loading = false;
+      });
     }
   }
 
@@ -185,7 +194,7 @@ class WorkshopDirectoryItemsScreenState extends State<WorkshopsScreen> {
         ),
         Expanded(
           child: RefreshIndicator(
-            onRefresh: _load,
+            onRefresh: () => _load(force: true),
             color: p.primary,
             backgroundColor: p.panel,
             child: _loading

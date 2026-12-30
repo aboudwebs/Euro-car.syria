@@ -675,11 +675,11 @@ class _UnifiedAuthScreenState extends State<UnifiedAuthScreen>
       _accountTypeBadge(),
       const SizedBox(height: 12),
       if (_role == 'customer') ...[
-        const Text('أنشئ حساب العميل باستخدام Google. رقم الهاتف اختياري ويمكن إضافته لاحقاً من بيانات الحساب.', textAlign: TextAlign.center),
+        const Text('أدخل اسمك الكامل أولاً، ثم تابع إنشاء حسابك باستخدام Google.', textAlign: TextAlign.center),
         const SizedBox(height: 14),
-        AppTextField(controller: _name, label: 'الاسم الكامل', radius: 10),
+        AppTextField(controller: _name, label: 'اسمك الكامل', radius: 10),
         const SizedBox(height: 8),
-        _socialProviders(),
+        _socialProviders(showAlternativeDivider: false),
       ] else ...[
         const Text('أدخل بيانات الحساب ورقم الهاتف، ثم تحقق من ملكية الرقم عبر رمز SMS.', textAlign: TextAlign.center),
         const SizedBox(height: 14),
@@ -735,7 +735,7 @@ class _UnifiedAuthScreenState extends State<UnifiedAuthScreen>
     ],
   );
 
-  Widget _socialProviders() {
+  Widget _socialProviders({bool showAlternativeDivider = true}) {
     final Color outline = Theme.of(context).dividerColor.withValues(alpha: 0.55);
     final Color surface = Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.55);
     Widget provider({required String label, required Widget icon, required VoidCallback? onTap, required bool enabled}) {
@@ -761,17 +761,19 @@ class _UnifiedAuthScreenState extends State<UnifiedAuthScreen>
 
     return Column(
       children: [
-        Row(
-          children: [
-            Expanded(child: Divider(color: outline)),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Text('أو', style: TextStyle(color: Palette.of(context).muted, fontSize: 12, fontWeight: FontWeight.w700)),
-            ),
-            Expanded(child: Divider(color: outline)),
-          ],
-        ),
-        const SizedBox(height: 12),
+        if (showAlternativeDivider) ...[
+          Row(
+            children: [
+              Expanded(child: Divider(color: outline)),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Text('أو', style: TextStyle(color: Palette.of(context).muted, fontSize: 12, fontWeight: FontWeight.w700)),
+              ),
+              Expanded(child: Divider(color: outline)),
+            ],
+          ),
+          const SizedBox(height: 12),
+        ],
         Text('المتابعة باستخدام', style: TextStyle(color: Palette.of(context).muted, fontSize: 12)),
         const SizedBox(height: 12),
         Row(

@@ -162,8 +162,10 @@ void main() {
 
       await chooseAccountType(tester, role: 'customer');
 
-      expect(find.text('الاسم الكامل'), findsOneWidget);
-      expect(find.textContaining('رقم الهاتف اختياري'), findsOneWidget);
+      expect(find.text('اسمك الكامل'), findsOneWidget);
+      expect(find.text('أدخل اسمك الكامل أولاً، ثم تابع إنشاء حسابك باستخدام Google.'), findsOneWidget);
+      expect(find.text('المتابعة باستخدام'), findsOneWidget);
+      expect(find.text('أو'), findsNothing);
       expect(find.text('البريد الإلكتروني'), findsNothing);
       expect(find.text('رقم الهاتف'), findsNothing);
       expect(find.text('رمز التحقق SMS'), findsNothing);

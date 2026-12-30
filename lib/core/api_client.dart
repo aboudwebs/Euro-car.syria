@@ -279,7 +279,7 @@ class ApiClient {
     required bool retry,
   }) async {
     // Only safe reads are retried. Writes and uploads must never be replayed automatically.
-    final int attempts = retry ? math.max(1, maxReadAttempts) : 1;
+    final int attempts = retry ? (maxReadAttempts < 1 ? 1 : maxReadAttempts) : 1;
     String? sentToken = token;
     for (int attempt = 0; attempt < attempts; attempt++) {
       try {

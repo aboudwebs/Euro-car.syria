@@ -1,0 +1,72 @@
+name: iOS preflight (unsigned)
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "**.dart"
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - "assets/**"
+      - "branding/**"
+      - "tool/**"
+      - ".github/workflows/ios-preflight.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "**.dart"
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - "assets/**"
+      - "branding/**"
+      - "tool/**"
+      - ".github/workflows/ios-preflight.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: euro-cars-ios-preflight-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios-preflight:
+    name: Generate and compile iOS (no signing)
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: 3.47.9
+          cache: true
+
+      - name: Generate the missing iOS host project
+        run: flutter create --platforms=ios --org com.eurocars --project-name euro_cars .
+
+      - name: Resolve Flutter and CocoaPods dependencies
+        run: flutter pub get
+
+      - name: Analyze Dart
+        run: flutter analyze --no-pub
+
+      - name: Run Flutter tests
+        run: flutter test --no-pub
+
+      - name: Compile iOS release without Apple signing
+        run: flutter build ios --release --no-codesign --no-pub --dart-define=EURO_API_URL=https://control-panel-euro-cars.onrender.com
+
+      - name: Upload generated iOS project and unsigned app
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: euro-cars-ios-preflight
+          path: |
+            ios/
+            build/ios/iphoneos/Runner.app/
+          if-no-files-found: error
+          retention-days: 7

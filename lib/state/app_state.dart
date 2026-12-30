@@ -84,6 +84,7 @@ class AppState extends ChangeNotifier {
   bool _notificationsLoading = false;
   String? _notificationsError;
   Timer? _notificationsTimer;
+  Future<void>? _ordersLoadFuture;
   bool _ordersLoading = false;
   bool _ordersLoaded = false;
   String? _ordersError;
@@ -1269,7 +1270,11 @@ class AppState extends ChangeNotifier {
   // ---------------------------------------------------------------- orders and special requests
 
   Future<void> loadOrders({bool silent = false}) {
-    return _runLoad<List<Order>>(
+    // Coalesce simultaneous refreshes/navigation requests into one authenticated API call.
+    final Future<void>? inFlight = _ordersLoadFuture;
+    if (inFlight != null) return inFlight;
+    late final Future<void> request;
+    request = _runLoad<List<Order>>(
       silent: silent,
       hasData: _ordersLoaded,
       fetch: () async {
@@ -1284,7 +1289,11 @@ class AppState extends ChangeNotifier {
         _ordersLoading = loading;
         _ordersError = error;
       },
-    );
+    ).whenComplete(() {
+      if (identical(_ordersLoadFuture, request)) _ordersLoadFuture = null;
+    });
+    _ordersLoadFuture = request;
+    return request;
   }
 
   Future<void> loadNotifications({bool silent = false}) async {

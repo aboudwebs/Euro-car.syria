@@ -14,6 +14,7 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -74,11 +75,14 @@ class ApiClient {
     required String baseUrl,
     http.Client? client,
     this.retryDelay = const Duration(seconds: 2),
+    this.maxReadAttempts = 3,
   })  : baseUrl = _withoutTrailingSlash(baseUrl),
         _client = client ?? createDefaultHttpClient();
 
   final String baseUrl;
   final Duration retryDelay;
+  /// Maximum attempts for safe GET reads. Mutations are never retried automatically.
+  final int maxReadAttempts;
   final http.Client _client;
 
   /// Signed session token of the signed-in user, sent as a Bearer token.
@@ -274,21 +278,27 @@ class ApiClient {
     required Duration timeout,
     required bool retry,
   }) async {
-    // The token the request is sent with (send() builds its headers synchronously, right here).
+    // Only safe reads are retried. Writes and uploads must never be replayed automatically.
+    final int attempts = retry ? math.max(1, maxReadAttempts) : 1;
     String? sentToken = token;
-    try {
-      final http.Response response = await _perform(send, timeout);
-      return _decode(response, auth: auth, sentToken: sentToken);
-    } on ApiException catch (error) {
-      if (retry && _isTransient(error)) {
-        // The hosted API may still be waking up: one more attempt is enough for a read.
-        await Future<void>.delayed(retryDelay);
+    for (int attempt = 0; attempt < attempts; attempt++) {
+      try {
+        final http.Response response = await _perform(send, timeout);
+        return _decode(response, auth: auth, sentToken: sentToken);
+      } on ApiException catch (error) {
+        if (attempt + 1 >= attempts || !_isTransient(error)) rethrow;
+
+        // Exponential backoff with jitter prevents many clients from retrying together.
+        // Timeouts are deliberately excluded by _isTransient: a slow server should not
+        // multiply the already generous request timeout.
+        final int exponentialMicros = retryDelay.inMicroseconds * (1 << attempt);
+        final double jitterFactor = 0.5 + math.Random().nextDouble();
+        final Duration delay = Duration(microseconds: (exponentialMicros * jitterFactor).round());
+        if (delay > Duration.zero) await Future<void>.delayed(delay);
         sentToken = token;
-        final http.Response again = await _perform(send, timeout);
-        return _decode(again, auth: auth, sentToken: sentToken);
       }
-      rethrow;
     }
+    throw const ApiException(unexpectedMessage);
   }
 
   bool _isTransient(ApiException error) {

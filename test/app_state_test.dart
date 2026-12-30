@@ -103,6 +103,7 @@ void main() {
   group('shared directory requests', () {
     test('concurrent workshop loads share one API request', () async {
       final Harness h = await signedInHarness();
+      final int requestsBefore = h.server.requestsTo('GET', '/api/workshops').length;
       final Completer<http.Response> gate = Completer<http.Response>();
       h.server.on('GET', '/api/workshops', (http.Request _) => gate.future);
 
@@ -110,13 +111,13 @@ void main() {
       final Future<void> second = h.state.loadWorkshops();
       await pumpEventQueue();
 
-      expect(h.server.requestsTo('GET', '/api/workshops'), hasLength(1));
+      expect(h.server.requestsTo('GET', '/api/workshops'), hasLength(requestsBefore + 1));
       gate.complete(jsonResponse(<String, dynamic>{'workshops': <Object>[]}));
       await Future.wait<void>(<Future<void>>[first, second]);
 
       expect(h.state.workshopsLoaded, isTrue);
       expect(h.state.workshops, isEmpty);
-      expect(h.server.requestsTo('GET', '/api/workshops'), hasLength(1));
+      expect(h.server.requestsTo('GET', '/api/workshops'), hasLength(requestsBefore + 1));
     });
   });
 

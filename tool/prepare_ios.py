@@ -13,36 +13,32 @@ if not podfile.is_file() or not project.is_file():
 
 pod_text = podfile.read_text()
 platform_line = "platform :ios, '15.5'"
-if re.search(r"^\s*platform\s+:ios,", pod_text, flags=re.MULTILINE):
-    pod_text = re.sub(r"^\s*platform\s+:ios,.*$", platform_line, pod_text, count=1, flags=re.MULTILINE)
-else:
-    pod_text = platform_line + "\n" + pod_text
-
-# CocoaPods applies this to every plugin target, including google_mlkit_commons.
-# Add the target override immediately before the final end of post_install.
-# Flutter's generated Podfile may contain nested blocks; matching the first "end"
-# would insert into the wrong scope and can corrupt the generated Podfile.
-post_install_start = re.search(r"^post_install\\s+do\\s+\\|installer\\|\\s*$", pod_text, flags=re.MULTILINE)
-if not post_install_start:
-    sys.exit("Could not locate Flutter's post_install block in generated Podfile.")
 lines = pod_text.splitlines(keepends=True)
-start_line = next(i for i, line in enumerate(lines) if re.match(r"^post_install\\s+do\\s+\\|installer\\|\\s*$", line.rstrip("\\n")))
-end_line = len(lines) - 1
-while end_line > start_line and not re.match(r"^end\\s*$", lines[end_line].strip()):
-    end_line -= 1
-if end_line <= start_line:
+platform_indexes = [i for i, line in enumerate(lines) if line.lstrip().startswith("platform :ios,")]
+if platform_indexes:
+    index = platform_indexes[0]
+    lines[index] = platform_line + "\n"
+else:
+    lines.insert(0, platform_line + "\n")
+
+# Flutter's generated Podfile places post_install at the end of the file.
+# Insert before its final end so the override applies to every CocoaPods target.
+start_indexes = [i for i, line in enumerate(lines) if line.strip().startswith("post_install do |installer|")]
+if not start_indexes:
+    sys.exit("Could not locate Flutter's post_install block in generated Podfile.")
+start = start_indexes[-1]
+end_indexes = [i for i, line in enumerate(lines) if i > start and line.strip() == "end"]
+if not end_indexes:
     sys.exit("Could not locate the end of Flutter's post_install block.")
-body = "".join(lines[start_line:end_line])
+end = end_indexes[-1]
+body = "".join(lines[start:end])
 if "IPHONEOS_DEPLOYMENT_TARGET" not in body:
-    lines.insert(end_line, """
-  installer.pods_project.targets.each do |target|
-    target.build_configurations.each do |config|
-      config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.5'
-    end
-  end
-""")
-    pod_text = "".join(lines)
-podfile.write_text(pod_text)
+    lines.insert(end, "  installer.pods_project.targets.each do |target|\n"
+                       "    target.build_configurations.each do |config|\n"
+                       "      config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.5'\n"
+                       "    end\n"
+                       "  end\n")
+podfile.write_text("".join(lines))
 
 project_text = project.read_text()
 project_text, replacements = re.subn(

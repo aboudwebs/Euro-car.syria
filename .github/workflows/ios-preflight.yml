@@ -49,6 +49,9 @@ jobs:
       - name: Generate the missing iOS host project
         run: flutter create --platforms=ios --org com.eurocars --project-name euro_cars .
 
+      - name: Set iOS deployment target for ML Kit
+        run: python3 tool/prepare_ios.py
+
       - name: Resolve Flutter and CocoaPods dependencies
         run: flutter pub get
 

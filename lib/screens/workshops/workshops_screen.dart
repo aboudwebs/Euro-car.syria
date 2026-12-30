@@ -48,7 +48,7 @@ class WorkshopDirectoryItemsScreenState extends State<WorkshopsScreen> {
       setState(() {
         _workshops = state.workshops;
         _error = state.workshopsError;
-        _loading = state.workshopsLoading;
+        _loading = !state.workshopsLoaded && state.workshopsLoading;
       });
     } catch (error) {
       if (!mounted) return;

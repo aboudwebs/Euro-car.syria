@@ -455,6 +455,9 @@ class WorkshopDetailsScreen extends StatelessWidget {
                         child: Image.network(
                           workshop.photos[index],
                           fit: BoxFit.cover,
+                          cacheWidth: (MediaQuery.sizeOf(context).width * MediaQuery.devicePixelRatioOf(context))
+                              .round()
+                              .clamp(320, 1600),
                           errorBuilder: (_, __, ___) => ColoredBox(
                             color: p.panel,
                             child: Icon(Icons.home_repair_service_outlined, color: p.muted, size: 42),
@@ -479,7 +482,9 @@ class WorkshopDetailsScreen extends StatelessWidget {
                   CircleAvatar(
                     radius: 34,
                     backgroundColor: p.primary.withValues(alpha: .12),
-                    backgroundImage: workshop.avatarUrl != null && workshop.avatarUrl!.isNotEmpty ? NetworkImage(workshop.avatarUrl!) : null,
+                    backgroundImage: workshop.avatarUrl != null && workshop.avatarUrl!.isNotEmpty
+                      ? ResizeImage(NetworkImage(workshop.avatarUrl!), width: 138, height: 138)
+                      : null,
                     child: workshop.avatarUrl == null || workshop.avatarUrl!.isEmpty
                         ? Icon(Icons.home_repair_service_rounded, color: p.primary, size: 30)
                         : null,

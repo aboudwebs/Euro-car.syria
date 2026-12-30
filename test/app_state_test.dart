@@ -121,6 +121,25 @@ void main() {
     });
   });
 
+  group('shared order requests', () {
+    test('concurrent order loads share one API request', () async {
+      final Harness h = await signedInHarness();
+      final int requestsBefore = h.server.requestsTo('GET', '/api/orders').length;
+      final Completer<http.Response> gate = Completer<http.Response>();
+      h.server.on('GET', '/api/orders', (http.Request _) => gate.future);
+
+      final Future<void> first = h.state.loadOrders();
+      final Future<void> second = h.state.loadOrders();
+      await pumpEventQueue();
+
+      expect(h.server.requestsTo('GET', '/api/orders'), hasLength(requestsBefore + 1));
+      gate.complete(jsonResponse(<String, dynamic>{'orders': <Object>[]}));
+      await Future.wait<void>(<Future<void>>[first, second]);
+
+      expect(h.server.requestsTo('GET', '/api/orders'), hasLength(requestsBefore + 1));
+    });
+  });
+
   group('restoring a session', () {
     test('without a saved session it leads to the sign-in screen', () async {
       final Harness h = Harness();

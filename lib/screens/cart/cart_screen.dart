@@ -14,6 +14,7 @@ import '../../core/config.dart';
 import '../../core/format.dart';
 import '../../core/firebase_identity.dart';
 import '../../core/models.dart';
+import '../../core/support_contact.dart';
 import '../../state/app_state.dart';
 import '../../theme/palette.dart';
 import '../../widgets/feedback.dart';
@@ -775,6 +776,39 @@ class _CartScreenState extends State<CartScreen> {
               ),
             ),
         ],
+        const SizedBox(height: 14),
+        Panel(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => openSalesWhatsApp(context, api: state.api),
+                  icon: const Icon(Icons.storefront_outlined, size: 18),
+                  label: const Text('قسم المبيعات'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: p.primary,
+                    side: BorderSide(color: p.primary.withValues(alpha: 0.55)),
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => openSupportWhatsApp(context, api: state.api),
+                  icon: const Icon(Icons.support_agent_outlined, size: 18),
+                  label: const Text('الدعم الفني'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: p.primary,
+                    side: BorderSide(color: p.line),
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
         if (error != null) ...<Widget>[
           const SizedBox(height: 14),
           NoticeBanner(message: error, kind: NoticeKind.error),

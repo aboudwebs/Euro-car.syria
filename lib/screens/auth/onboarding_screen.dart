@@ -17,6 +17,9 @@ class AuthFlow extends StatefulWidget {
 
 class _AuthFlowState extends State<AuthFlow> {
   static const String _seenKey = 'euro_intro_seen_v1';
+  final GlobalKey<NavigatorState> _authNavKey = GlobalKey<NavigatorState>();
+  late final _AuthNavigatorObserver _authObserver = _AuthNavigatorObserver(_syncCanPop);
+  bool _canPopAuthRoute = false;
   bool? _seen;
   int _page = 0;
 
@@ -26,6 +29,16 @@ class _AuthFlowState extends State<AuthFlow> {
     _IntroPage(Icons.local_shipping_rounded, 'تابع طلبك خطوة بخطوة', 'أرسل طلب القطعة وتابع مراحل التجهيز والشحن والتسليم من داخل التطبيق.'),
     _IntroPage(Icons.handshake_rounded, 'خدمات مخصصة لحسابك', 'أنشئ حساب ورشة أو مسوّق أو عميل للوصول إلى خدمات EURO ومزايا الحساب.'),
   ];
+
+  void _syncCanPop() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final bool canPop = _authNavKey.currentState?.canPop() ?? false;
+      if (canPop != _canPopAuthRoute) {
+        setState(() => _canPopAuthRoute = canPop);
+      }
+    });
+  }
 
   @override
   void initState() {
@@ -60,7 +73,26 @@ class _AuthFlowState extends State<AuthFlow> {
         body: Center(child: CircularProgressIndicator()),
       );
     }
-    if (_seen!) return UnifiedAuthScreen(initialReferral: widget.initialReferral);
+    if (_seen!) {
+      return PopScope(
+        canPop: !_canPopAuthRoute,
+        onPopInvokedWithResult: (bool didPop, Object? _) {
+          if (!didPop) {
+            _authNavKey.currentState?.maybePop();
+          }
+        },
+        child: Navigator(
+          key: _authNavKey,
+          observers: <NavigatorObserver>[_authObserver],
+          onGenerateRoute: (RouteSettings settings) {
+            return MaterialPageRoute<void>(
+              settings: settings,
+              builder: (_) => UnifiedAuthScreen(initialReferral: widget.initialReferral),
+            );
+          },
+        ),
+      );
+    }
 
     final Palette p = Palette.of(context);
     final item = _pages[_page];
@@ -173,4 +205,22 @@ class _IntroPage {
   final IconData icon;
   final String title;
   final String description;
+}
+
+class _AuthNavigatorObserver extends NavigatorObserver {
+  _AuthNavigatorObserver(this.onRouteChanged);
+
+  final VoidCallback onRouteChanged;
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) => onRouteChanged();
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) => onRouteChanged();
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) => onRouteChanged();
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) => onRouteChanged();
 }

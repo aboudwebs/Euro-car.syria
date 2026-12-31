@@ -28,6 +28,7 @@ import '../../widgets/inputs.dart';
 import '../../widgets/panel.dart';
 import '../../widgets/part_image.dart';
 import '../../widgets/tx.dart';
+import '../../widgets/verified_badges.dart';
 import '../account/support_screen.dart';
 import '../catalog/catalog_screen.dart';
 import '../catalog/part_card.dart';
@@ -276,10 +277,12 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   }
 
   void _openWorkshopDetails(WorkshopDirectoryItem workshop) {
+    final bool isTop = AppScope.read(context).isWorkshopTopFive(workshop);
     Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => WorkshopDetailsScreen(
           workshop: workshop,
+          isTopWorkshop: isTop,
           onCall: () => _openPhone(workshop.phone),
           onWhatsApp: () => _openWhatsApp(workshop.whatsappPhone),
         ),
@@ -437,7 +440,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                   onViewMore: () => openCatalogScreen(context),
                 ),
                 const SizedBox(height: 22),
-                const _SectionHeading(title: 'الورشات الأكثر سحباً'),
+                const _SectionHeading(title: 'الورشات الأكثر شهرة'),
                 const SizedBox(height: 10),
                 _WorkshopsLeaderboard(
                   state: state,
@@ -1977,10 +1980,12 @@ class _WorkshopsLeaderboard extends StatelessWidget {
         itemCount: workshops.length,
         separatorBuilder: (_, __) => const SizedBox(width: 10),
         itemBuilder: (BuildContext context, int index) {
+          final WorkshopDirectoryItem workshop = workshops[index];
           return _WorkshopRankCard(
             rank: index + 1,
-            workshop: workshops[index],
-            onTap: () => onOpenWorkshop(workshops[index]),
+            workshop: workshop,
+            isTopWorkshop: state.isWorkshopTopFive(workshop),
+            onTap: () => onOpenWorkshop(workshop),
           );
         },
       ),
@@ -1992,11 +1997,13 @@ class _WorkshopRankCard extends StatelessWidget {
   const _WorkshopRankCard({
     required this.rank,
     required this.workshop,
+    required this.isTopWorkshop,
     required this.onTap,
   });
 
   final int rank;
   final WorkshopDirectoryItem workshop;
+  final bool isTopWorkshop;
   final VoidCallback onTap;
 
   @override
@@ -2044,16 +2051,33 @@ class _WorkshopRankCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 8),
-            Text(
-              workshop.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: p.text,
-                fontSize: 13.5,
-                fontWeight: FontWeight.w800,
-              ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Flexible(
+                  child: Text(
+                    workshop.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: p.text,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                if (workshop.isCommercialVerified || isTopWorkshop) ...<Widget>[
+                  const SizedBox(width: 4),
+                  WorkshopBadgesRow(
+                    isCommercialVerified: workshop.isCommercialVerified,
+                    isTopWorkshop: isTopWorkshop,
+                    size: 14.5,
+                    spacing: 2.5,
+                  ),
+                ],
+              ],
             ),
             const SizedBox(height: 2),
             Row(

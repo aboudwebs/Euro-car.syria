@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart' hide Text;
 
 import '../../core/api_client.dart';
+import '../../core/support_contact.dart';
 import '../../state/app_state.dart';
 import '../../theme/palette.dart';
 import '../../widgets/pickers.dart';
@@ -27,8 +28,7 @@ class _SupportScreenState extends State<SupportScreen> {
   final _message = TextEditingController();
   List<_Ticket> _tickets = <_Ticket>[];
   String _category = 'technical';
-  String? _whatsapp;
-  String _whatsappMessage = 'أريد التواصل مع دعم اليورو';
+  SupportContactConfig? _supportConfig;
   bool _loading = true;
   bool _sending = false;
   String? _error;
@@ -51,9 +51,9 @@ class _SupportScreenState extends State<SupportScreen> {
     try {
       final api = AppScope.read(context).api;
       final ticketData = await api.getJson('/api/support/tickets');
-      Map<String, dynamic> configData = <String, dynamic>{};
+      SupportContactConfig? supportConfig;
       try {
-        configData = await api.getJson('/api/support/config', auth: false);
+        supportConfig = await fetchSupportContactConfig(api);
       } catch (_) {
         // WhatsApp is optional; ticket support must remain available if contact settings are unavailable.
       }
@@ -63,8 +63,7 @@ class _SupportScreenState extends State<SupportScreen> {
         _tickets = rawTickets is List
             ? rawTickets.whereType<Map>().map((e) => _Ticket.fromJson(Map<String, dynamic>.from(e))).toList()
             : <_Ticket>[];
-        _whatsapp = configData['whatsappPhone']?.toString();
-        _whatsappMessage = configData['message']?.toString() ?? _whatsappMessage;
+        _supportConfig = supportConfig;
         _loading = false;
       });
     } on ApiException catch (e) {
@@ -101,13 +100,13 @@ class _SupportScreenState extends State<SupportScreen> {
   }
 
   Future<void> _openWhatsApp() async {
-    final phone = (_whatsapp ?? '').replaceAll(RegExp(r'[^0-9]'), '');
-    if (phone.length < 8) {
-      showSnack(context, 'التواصل عبر واتساب غير متاح حالياً. أرسل طلب دعم من النموذج.');
-      return;
-    }
-    final url = 'https://wa.me/$phone?text=${Uri.encodeComponent(_whatsappMessage)}';
-    if (!await openExternalUrl(url) && mounted) showSnack(context, 'تعذر فتح واتساب.');
+    final ApiClient api = AppScope.read(context).api;
+    await openSupportWhatsApp(
+      context,
+      api: api,
+      config: _supportConfig,
+      unavailableMessage: 'التواصل عبر واتساب غير متاح حالياً. أرسل طلب دعم من النموذج.',
+    );
   }
 
   @override

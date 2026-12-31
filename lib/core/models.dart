@@ -89,6 +89,10 @@ class AppUser {
   /// The saved phone was confirmed by an SMS code. When the server does not say, any saved phone counts.
   bool get phoneVerified => hasPhone && raw['phone_verified'] != false;
 
+  /// True when an admin verified the workshop's commercial registration (blue badge).
+  bool get isCommercialVerified =>
+      raw['is_commercial_verified'] == true || raw['isCommercialVerified'] == true;
+
   /// All three customer-facing roles can use the mobile app; admin and worker remain web/staff roles.
   bool get isCustomer => isWorkshop || isMarketer || isIndependentCustomer;
 

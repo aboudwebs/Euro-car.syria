@@ -1,4 +1,6 @@
 
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart' hide Text;
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -14,10 +16,17 @@ import '../../widgets/inputs.dart';
 import '../../widgets/tx.dart';
 import 'auth_widgets.dart';
 import 'forgot_password_screen.dart';
+import 'workshop_pending_approval_screen.dart';
 
 class UnifiedAuthScreen extends StatefulWidget {
-  const UnifiedAuthScreen({super.key, this.initialReferral});
+  const UnifiedAuthScreen({
+    super.key,
+    this.initialReferral,
+    this.initialLogin = false,
+  });
+
   final ReferralInput? initialReferral;
+  final bool initialLogin;
 
   @override
   State<UnifiedAuthScreen> createState() => _UnifiedAuthScreenState();
@@ -62,6 +71,9 @@ class _UnifiedAuthScreenState extends State<UnifiedAuthScreen>
       _signedReferral = referral;
       _referral.text = referral!.code;
       _mode = _Mode.register;
+      _welcomeController.value = 1.0;
+    } else if (widget.initialLogin) {
+      _mode = _Mode.login;
       _welcomeController.value = 1.0;
     } else {
       _welcomeController.forward();
@@ -243,6 +255,10 @@ class _UnifiedAuthScreenState extends State<UnifiedAuthScreen>
       );
     }
     if (!mounted) return;
+    if (result.isPending && _role == 'workshop') {
+      _openWorkshopPendingApprovalScreen(result.message);
+      return;
+    }
     setState(() {
       _busy = false;
       if (result.isPending) {
@@ -251,6 +267,24 @@ class _UnifiedAuthScreenState extends State<UnifiedAuthScreen>
         _error = result.message;
       }
     });
+  }
+
+  void _openWorkshopPendingApprovalScreen(String message) {
+    setState(() {
+      _busy = false;
+      _pending = null;
+      _error = null;
+      _notice = null;
+    });
+    unawaited(
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(
+          builder: (_) => WorkshopPendingApprovalScreen(
+            serverMessage: message,
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _authenticate(String provider) async {
@@ -329,6 +363,10 @@ class _UnifiedAuthScreenState extends State<UnifiedAuthScreen>
       }
 
       if (!mounted) return;
+      if (result.isPending && _role == 'workshop' && _mode == _Mode.registerOtp) {
+        _openWorkshopPendingApprovalScreen(result.message);
+        return;
+      }
       setState(() {
         _busy = false;
         if (result.isPending) {

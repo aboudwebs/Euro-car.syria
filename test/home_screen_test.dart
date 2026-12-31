@@ -2,11 +2,15 @@ import 'dart:convert';
 
 import 'package:euro_cars/app.dart';
 import 'package:euro_cars/core/session_store.dart';
+import 'package:euro_cars/screens/account/account_screen.dart';
+import 'package:euro_cars/screens/account/workshop_profile_screen.dart';
 import 'package:euro_cars/screens/catalog/catalog_screen.dart';
 import 'package:euro_cars/screens/home/home_screen.dart';
 import 'package:euro_cars/screens/special/special_request_screen.dart';
 import 'package:euro_cars/screens/splash/animated_splash_screen.dart';
 import 'package:euro_cars/screens/workshops/workshops_screen.dart';
+import 'package:euro_cars/widgets/panel.dart';
+import 'package:euro_cars/widgets/verified_badges.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -192,8 +196,8 @@ void main() {
     expect(find.text('1'), findsWidgets);
 
     // 6. Workshops leaderboard sorted descending by pulledPartsCount with #1, #2, #3 badges.
-    await tester.scrollUntilVisible(find.text('الورشات الأكثر سحباً'), 300, scrollable: homeScrollable());
-    expect(find.text('الورشات الأكثر سحباً'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('الورشات الأكثر شهرة'), 300, scrollable: homeScrollable());
+    expect(find.text('الورشات الأكثر شهرة'), findsOneWidget);
     expect(find.text('#1'), findsOneWidget);
     expect(find.text('#2'), findsOneWidget);
     expect(find.text('#3'), findsOneWidget);
@@ -566,6 +570,134 @@ void main() {
     )) {
       expect(o.opacity, 1.0);
     }
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('workshop blue commercial & top-5 yellow badges render side by side in Home, Workshops directory, Details, and Profile', (WidgetTester tester) async {
+    _usePhoneScreen(tester);
+    HomeScreen.resetColdLaunchEntranceForTest();
+    final Map<String, dynamic> account = workshopJson();
+    final List<Map<String, dynamic>> rankedWorkshops = <Map<String, dynamic>>[
+      <String, dynamic>{'id': 'w-1', 'name': 'ورشة الأولى', 'phone': '0981000001', 'city': 'دمشق', 'pulledPartsCount': 90, 'completedOrdersCount': 12, 'isCommercialVerified': true, 'photos': <Object>[]},
+      <String, dynamic>{'id': 'w-2', 'name': 'ورشة الثانية', 'phone': '0981000002', 'city': 'حلب', 'pulledPartsCount': 70, 'completedOrdersCount': 10, 'isCommercialVerified': false, 'photos': <Object>[]},
+      <String, dynamic>{'id': 'w-3', 'name': 'ورشة الثالثة', 'phone': '0981000003', 'city': 'حمص', 'pulledPartsCount': 50, 'completedOrdersCount': 8, 'isCommercialVerified': false, 'photos': <Object>[]},
+      <String, dynamic>{'id': 'w-4', 'name': 'ورشة الرابعة', 'phone': '0981000004', 'city': 'اللاذقية', 'pulledPartsCount': 30, 'completedOrdersCount': 6, 'isCommercialVerified': false, 'photos': <Object>[]},
+      <String, dynamic>{'id': 'w-5', 'name': 'ورشة الخامسة', 'phone': '0981000005', 'city': 'طرطوس', 'pulledPartsCount': 20, 'completedOrdersCount': 4, 'isCommercialVerified': false, 'photos': <Object>[]},
+      <String, dynamic>{'id': 'w-6', 'name': 'ورشة السادسة', 'phone': '0981000006', 'city': 'حماة', 'pulledPartsCount': 5, 'completedOrdersCount': 2, 'isCommercialVerified': true, 'photos': <Object>[]},
+      <String, dynamic>{'id': 'w-7', 'name': 'ورشة السابعة', 'phone': '0981000007', 'city': 'درعا', 'pulledPartsCount': 0, 'completedOrdersCount': 0, 'isCommercialVerified': false, 'photos': <Object>[]},
+    ];
+    final FakeServer server = _signedInServer(account)
+      ..reply('GET', '/api/workshops', <String, dynamic>{'workshops': rankedWorkshops})
+      ..reply('GET', '/api/workshop/profile', <String, dynamic>{
+        'profile': <String, dynamic>{
+          'id': account['id'],
+          'name': 'ورشة النور',
+          'city': 'حمص',
+          'specs': <String>['Mercedes-Benz'],
+          'is_commercial_verified': true,
+          'is_top_workshop': true,
+          'photos': <Object>[],
+        },
+      });
+    final MemoryStore store = MemoryStore(<String, String>{
+      tokenKey: 'tok-1',
+      userKey: jsonEncode(account),
+      HomeScreen.welcomeGlassBannerSeenKey: '1',
+    });
+
+    await tester.pumpWidget(EuroApp(store: store, httpClient: server.client));
+    await _settle(tester);
+
+    // 1. Home Screen "الورشات الأكثر شهرة": #1 has BOTH blue + gold side-by-side.
+    final Finder homeScroll = find.descendant(of: find.byType(HomeScreen), matching: find.byType(Scrollable)).first;
+    await tester.scrollUntilVisible(find.text('الورشات الأكثر شهرة'), 300, scrollable: homeScroll);
+    expect(find.text('الورشات الأكثر شهرة'), findsOneWidget);
+
+    final Finder firstHomeCard = find.ancestor(of: find.text('ورشة الأولى'), matching: find.byType(Panel)).first;
+    expect(
+      find.descendant(of: firstHomeCard, matching: find.byKey(const ValueKey<String>('workshop_blue_verified_badge'))),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: firstHomeCard, matching: find.byKey(const ValueKey<String>('workshop_gold_verified_badge'))),
+      findsOneWidget,
+    );
+
+    // 2. Workshops Directory Screen ("ورشات الصيانة"): check Top-5 gold, #6 blue-only, #7 none.
+    await tester.tap(find.text('الورشات').last);
+    await _settle(tester);
+
+    final Finder dirScroll = find.descendant(of: find.byType(WorkshopsScreen), matching: find.byType(Scrollable)).first;
+    final Finder card1 = find.ancestor(of: find.text('ورشة الأولى'), matching: find.byType(WorkshopDirectoryItemCard));
+    expect(
+      find.descendant(of: card1, matching: find.byKey(const ValueKey<String>('workshop_blue_verified_badge'))),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: card1, matching: find.byKey(const ValueKey<String>('workshop_gold_verified_badge'))),
+      findsOneWidget,
+    );
+
+    await tester.scrollUntilVisible(find.text('ورشة السادسة'), 250, scrollable: dirScroll);
+    final Finder card6 = find.ancestor(of: find.text('ورشة السادسة'), matching: find.byType(WorkshopDirectoryItemCard));
+    expect(
+      find.descendant(of: card6, matching: find.byKey(const ValueKey<String>('workshop_blue_verified_badge'))),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: card6, matching: find.byKey(const ValueKey<String>('workshop_gold_verified_badge'))),
+      findsNothing,
+    );
+
+    await tester.scrollUntilVisible(find.text('ورشة السابعة'), 250, scrollable: dirScroll);
+    final Finder card7 = find.ancestor(of: find.text('ورشة السابعة'), matching: find.byType(WorkshopDirectoryItemCard));
+    expect(find.descendant(of: card7, matching: find.byType(VerifiedSealBadge)), findsNothing);
+
+    // Public Workshop Details / Profile ("تفاصيل الورشة"): opens #1 and shows both seals.
+    await tester.scrollUntilVisible(find.text('ورشة الأولى'), -250, scrollable: dirScroll);
+    await tester.tap(find.descendant(of: card1, matching: find.text('تفاصيل الورشة')));
+    await _settle(tester);
+    expect(find.byType(WorkshopDetailsScreen), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(WorkshopDetailsScreen), matching: find.byKey(const ValueKey<String>('workshop_blue_verified_badge'))),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: find.byType(WorkshopDetailsScreen), matching: find.byKey(const ValueKey<String>('workshop_gold_verified_badge'))),
+      findsOneWidget,
+    );
+    Navigator.of(tester.element(find.byType(WorkshopDetailsScreen))).pop();
+    await _settle(tester);
+
+    // 3. Own Workshop Profile Screen ("ملف الورشة"): shows both seals + status chips.
+    await tester.tap(find.text('الرئيسية').last);
+    await _settle(tester);
+    await tester.tap(find.byIcon(Icons.how_to_reg_outlined));
+    await _settle(tester);
+    final Finder accountScroll = find.descendant(
+      of: find.byType(AccountScreen),
+      matching: find.byType(Scrollable),
+    ).first;
+    final Finder profileEntry = find.descendant(
+      of: find.byType(AccountScreen),
+      matching: find.text('ملف الورشة'),
+    );
+    await tester.scrollUntilVisible(profileEntry, 250, scrollable: accountScroll);
+    await tester.tap(profileEntry);
+    await _settle(tester);
+
+    expect(find.byType(WorkshopProfileScreen), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(WorkshopProfileScreen), matching: find.byKey(const ValueKey<String>('workshop_blue_verified_badge'))),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: find.byType(WorkshopProfileScreen), matching: find.byKey(const ValueKey<String>('workshop_gold_verified_badge'))),
+      findsOneWidget,
+    );
+    expect(find.text('موثّق بالسجل التجاري'), findsOneWidget);
+    expect(find.text('من أكثر 5 ورشات سحباً'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
   });

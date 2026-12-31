@@ -23,7 +23,7 @@ import '../core/platform_info.dart' as platform_info;
 import '../core/referral.dart';
 import '../core/session_store.dart';
 import '../core/text_utils.dart';
-import '../screens/workshops/workshops_screen.dart' show WorkshopDirectoryItem;
+import '../screens/workshops/workshops_screen.dart' show WorkshopDirectoryItem, computeTopWorkshopIds;
 
 enum SessionStatus { restoring, signedOut, signedIn, guest }
 
@@ -181,6 +181,21 @@ class AppState extends ChangeNotifier {
       return b.completedOrdersCount.compareTo(a.completedOrdersCount);
     });
     return sorted;
+  }
+
+  /// IDs of the top 5 workshops eligible for the gold/yellow pulling badge.
+  Set<String> get topWorkshopIds {
+    final Set<String> ids = computeTopWorkshopIds(_workshops);
+    for (final WorkshopDirectoryItem workshop in _workshops) {
+      if (workshop.isTopWorkshop && workshop.id.isNotEmpty) {
+        ids.add(workshop.id);
+      }
+    }
+    return ids;
+  }
+
+  bool isWorkshopTopFive(WorkshopDirectoryItem workshop) {
+    return workshop.isTopWorkshop || topWorkshopIds.contains(workshop.id);
   }
 
   Map<String, int> get cartItems => Map<String, int>.unmodifiable(_cart);

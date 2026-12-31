@@ -7,6 +7,7 @@ import '../../core/i18n.dart';
 import '../../state/app_state.dart';
 import '../../theme/palette.dart';
 import '../../widgets/feedback.dart';
+import '../../widgets/verified_badges.dart';
 import '../home/tab_header.dart';
 
 class WorkshopsScreen extends StatefulWidget {
@@ -119,10 +120,11 @@ class WorkshopDirectoryItemsScreenState extends State<WorkshopsScreen> {
     }
   }
 
-  void _openDetails(WorkshopDirectoryItem workshop) {
+  void _openDetails(WorkshopDirectoryItem workshop, {bool isTopWorkshop = false}) {
     Navigator.of(context).push<void>(
       MaterialPageRoute<void>(builder: (_) => WorkshopDetailsScreen(
         workshop: workshop,
+        isTopWorkshop: isTopWorkshop || workshop.isTopWorkshop,
         onCall: () => _openPhone(workshop.phone),
         onWhatsApp: () => _openWhatsApp(workshop.whatsappPhone),
       )),
@@ -133,6 +135,7 @@ class WorkshopDirectoryItemsScreenState extends State<WorkshopsScreen> {
   Widget build(BuildContext context) {
     final Palette p = Palette.of(context);
     final List<WorkshopDirectoryItem> shown = _filtered;
+    final Set<String> topIds = computeTopWorkshopIds(_workshops);
     return Column(
       children: <Widget>[
         const TabHeader(
@@ -253,11 +256,16 @@ class WorkshopDirectoryItemsScreenState extends State<WorkshopsScreen> {
                             padding: const EdgeInsets.fromLTRB(16, 4, 16, 104),
                             itemCount: shown.length,
                             separatorBuilder: (_, __) => const SizedBox(height: 10),
-                            itemBuilder: (context, index) => WorkshopDirectoryItemCard(
-                              workshop: shown[index],
-                              onDetails: () => _openDetails(shown[index]),
-                              origin: _myPosition,
-                            ),
+                            itemBuilder: (context, index) {
+                              final WorkshopDirectoryItem workshop = shown[index];
+                              final bool isTop = workshop.isTopWorkshop || topIds.contains(workshop.id);
+                              return WorkshopDirectoryItemCard(
+                                workshop: workshop,
+                                isTopWorkshop: isTop,
+                                onDetails: () => _openDetails(workshop, isTopWorkshop: isTop),
+                                origin: _myPosition,
+                              );
+                            },
                           ),
           ),
         ),
@@ -274,6 +282,8 @@ class WorkshopDirectoryItem {
     this.latitude, this.longitude,
     this.completedOrdersCount = 0,
     this.pulledPartsCount = 0,
+    this.isCommercialVerified = false,
+    this.isTopWorkshop = false,
   });
 
   factory WorkshopDirectoryItem.fromJson(Map<String, dynamic> json) => WorkshopDirectoryItem(
@@ -302,6 +312,12 @@ class WorkshopDirectoryItem {
         (json['pulled_parts_count'] as num?)?.toInt() ??
         (json['totalPulledParts'] as num?)?.toInt() ??
         0,
+    isCommercialVerified: json['isCommercialVerified'] == true ||
+        json['is_commercial_verified'] == true ||
+        json['isVerified'] == true ||
+        json['is_verified'] == true,
+    isTopWorkshop: json['isTopWorkshop'] == true ||
+        json['is_top_workshop'] == true,
   );
 
   final String id;
@@ -320,6 +336,8 @@ class WorkshopDirectoryItem {
   final double? longitude;
   final int completedOrdersCount;
   final int pulledPartsCount;
+  final bool isCommercialVerified;
+  final bool isTopWorkshop;
 
   double? distanceFrom(Position origin) {
     if (latitude == null || longitude == null) return null;
@@ -327,16 +345,37 @@ class WorkshopDirectoryItem {
   }
 }
 
+/// Automatically selects up to 5 workshops with the highest pulled parts / completed orders.
+Set<String> computeTopWorkshopIds(Iterable<WorkshopDirectoryItem> workshops) {
+  final List<WorkshopDirectoryItem> ranked = workshops
+      .where((WorkshopDirectoryItem w) => w.pulledPartsCount > 0 || w.completedOrdersCount > 0)
+      .toList()
+    ..sort((WorkshopDirectoryItem a, WorkshopDirectoryItem b) {
+      final int byParts = b.pulledPartsCount.compareTo(a.pulledPartsCount);
+      if (byParts != 0) return byParts;
+      return b.completedOrdersCount.compareTo(a.completedOrdersCount);
+    });
+  return ranked.take(5).map((WorkshopDirectoryItem w) => w.id).where((String id) => id.isNotEmpty).toSet();
+}
+
 class WorkshopDirectoryItemCard extends StatelessWidget {
-  const WorkshopDirectoryItemCard({super.key, required this.workshop, required this.onDetails, this.origin});
+  const WorkshopDirectoryItemCard({
+    super.key,
+    required this.workshop,
+    required this.onDetails,
+    this.origin,
+    this.isTopWorkshop = false,
+  });
 
   final WorkshopDirectoryItem workshop;
   final VoidCallback onDetails;
   final Position? origin;
+  final bool isTopWorkshop;
 
   @override
   Widget build(BuildContext context) {
     final Palette p = Palette.of(context);
+    final bool showTopBadge = isTopWorkshop || workshop.isTopWorkshop;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
       decoration: BoxDecoration(
@@ -362,11 +401,26 @@ class WorkshopDirectoryItemCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                Text(
-                  workshop.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: p.text, fontSize: 14, fontWeight: FontWeight.w800),
+                Row(
+                  children: <Widget>[
+                    Flexible(
+                      child: Text(
+                        workshop.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: p.text, fontSize: 14, fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                    if (workshop.isCommercialVerified || showTopBadge) ...<Widget>[
+                      const SizedBox(width: 5),
+                      WorkshopBadgesRow(
+                        isCommercialVerified: workshop.isCommercialVerified,
+                        isTopWorkshop: showTopBadge,
+                        size: 16,
+                        spacing: 3,
+                      ),
+                    ],
+                  ],
                 ),
                 if (origin != null && workshop.distanceFrom(origin!) != null) ...<Widget>[
                   const SizedBox(height: 3),
@@ -421,15 +475,18 @@ class WorkshopDetailsScreen extends StatelessWidget {
     required this.workshop,
     required this.onCall,
     required this.onWhatsApp,
+    this.isTopWorkshop = false,
   });
 
   final WorkshopDirectoryItem workshop;
   final VoidCallback onCall;
   final VoidCallback onWhatsApp;
+  final bool isTopWorkshop;
 
   @override
   Widget build(BuildContext context) {
     final Palette p = Palette.of(context);
+    final bool showTopBadge = isTopWorkshop || workshop.isTopWorkshop;
     final String location = <String>[workshop.city, workshop.area, workshop.address]
         .where((value) => value.trim().isNotEmpty).join(' - ');
     return Scaffold(
@@ -490,7 +547,27 @@ class WorkshopDetailsScreen extends StatelessWidget {
                         : null,
                   ),
                   const SizedBox(width: 12),
-                  Expanded(child: Text(workshop.name, style: TextStyle(color: p.text, fontSize: 23, fontWeight: FontWeight.w900))),
+                  Expanded(
+                    child: Row(
+                      children: <Widget>[
+                        Flexible(
+                          child: Text(
+                            workshop.name,
+                            style: TextStyle(color: p.text, fontSize: 23, fontWeight: FontWeight.w900),
+                          ),
+                        ),
+                        if (workshop.isCommercialVerified || showTopBadge) ...<Widget>[
+                          const SizedBox(width: 7),
+                          WorkshopBadgesRow(
+                            isCommercialVerified: workshop.isCommercialVerified,
+                            isTopWorkshop: showTopBadge,
+                            size: 20,
+                            spacing: 4,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
                 ],
               ),
               if (workshop.city.isNotEmpty)

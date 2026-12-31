@@ -10,6 +10,7 @@ import '../../state/app_state.dart';
 import '../../theme/palette.dart';
 import '../../widgets/pickers.dart';
 import '../../widgets/tx.dart';
+import '../../widgets/verified_badges.dart';
 
 class WorkshopProfileScreen extends StatefulWidget {
   const WorkshopProfileScreen({super.key});
@@ -34,6 +35,8 @@ class _WorkshopProfileScreenState extends State<WorkshopProfileScreen> {
   bool _saving = false;
   bool _photoBusy = false;
   bool _isListed = true;
+  bool _isCommercialVerified = false;
+  bool _isTopWorkshop = false;
   bool _listingBusy = false;
   String? _error;
   String? _notice;
@@ -68,6 +71,10 @@ class _WorkshopProfileScreenState extends State<WorkshopProfileScreen> {
       _name.text = raw['name']?.toString() ?? '';
       _avatarUrl = raw['avatar_url']?.toString();
       _isListed = raw['is_listed'] != false;
+      _isCommercialVerified = raw['is_commercial_verified'] == true ||
+          raw['isCommercialVerified'] == true;
+      _isTopWorkshop = raw['is_top_workshop'] == true ||
+          raw['isTopWorkshop'] == true;
       _latitude = (raw['latitude'] as num?)?.toDouble();
       _longitude = (raw['longitude'] as num?)?.toDouble();
       _city.text = raw['city']?.toString() ?? '';
@@ -366,6 +373,14 @@ class _WorkshopProfileScreenState extends State<WorkshopProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final Palette p = Palette.of(context);
+    final AppState appState = AppScope.of(context);
+    final String? userId = appState.user?.id;
+    final bool showBlueBadge = _isCommercialVerified || (appState.user?.isCommercialVerified ?? false);
+    final bool showGoldBadge = _isTopWorkshop || (userId != null && appState.topWorkshopIds.contains(userId));
+    final String displayWorkshopName = _name.text.trim().isNotEmpty
+        ? _name.text.trim()
+        : (appState.user?.name.trim() ?? '');
+
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(title: const Text('ملف الورشة')),
@@ -391,7 +406,42 @@ class _WorkshopProfileScreenState extends State<WorkshopProfileScreen> {
                               ? Icon(Icons.home_repair_service_rounded, color: p.primary, size: 38)
                               : null,
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 10),
+                        if (displayWorkshopName.isNotEmpty) ...<Widget>[
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              Flexible(
+                                child: Text(
+                                  displayWorkshopName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(color: p.text, fontSize: 17, fontWeight: FontWeight.w900),
+                                ),
+                              ),
+                              if (showBlueBadge || showGoldBadge) ...<Widget>[
+                                const SizedBox(width: 6),
+                                WorkshopBadgesRow(
+                                  isCommercialVerified: showBlueBadge,
+                                  isTopWorkshop: showGoldBadge,
+                                  size: 18,
+                                  spacing: 4,
+                                ),
+                              ],
+                            ],
+                          ),
+                          if (showBlueBadge || showGoldBadge) ...<Widget>[
+                            const SizedBox(height: 8),
+                            WorkshopBadgesRow(
+                              isCommercialVerified: showBlueBadge,
+                              isTopWorkshop: showGoldBadge,
+                              size: 15,
+                              showLabels: true,
+                            ),
+                          ],
+                          const SizedBox(height: 8),
+                        ],
                         Text('الصورة الرمزية للورشة', style: TextStyle(color: p.text, fontWeight: FontWeight.w800)),
                         const SizedBox(height: 4),
                         Text('تظهر بجانب اسم الورشة في دليل ورشات الصيانة.', style: TextStyle(color: p.muted, fontSize: 12), textAlign: TextAlign.center),

@@ -696,4 +696,13 @@ const Map<String, String> enTexts = <String, String>{
   'يرجى إدخال رقم عملية شام كاش.': 'Please enter the Sham Cash transaction number.',
   'يرجى إدخال اسم المرسل في شام كاش.': 'Please enter the Sham Cash sender name.',
   'أهلاً بك في اليورو — توصيل مجاني لكل المحافظات': 'Welcome to EURO — Free delivery across all governorates',
+  'تم التحقق من رقم الهاتف بنجاح': 'Phone number verified successfully',
+  'حساب الورشة بانتظار التفعيل': 'Workshop account awaiting activation',
+  'تم التحقق من رقمك بنجاح، وأصبح حساب الورشة الآن بانتظار التفعيل والمراجعة من قبل الإدارة.': 'Your phone number has been verified successfully. Your workshop account is now awaiting review and activation by the administration.',
+  'تواصل مع الدعم': 'Contact support',
+  'التواصل عبر واتساب غير متاح حالياً.': 'WhatsApp support is currently unavailable.',
+  'تعذر جلب رقم الدعم الفني من الخادم. حاول مجدداً.': 'Could not load the support phone number from the server. Please try again.',
+  'الورشات الأكثر شهرة': 'Most popular workshops',
+  'موثّق بالسجل التجاري': 'Commercially verified',
+  'من أكثر 5 ورشات سحباً': 'Top 5 pulling workshops',
 };

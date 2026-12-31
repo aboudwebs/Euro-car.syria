@@ -10,6 +10,7 @@ import '../../core/format.dart';
 import '../../core/i18n.dart';
 import '../../core/labels.dart';
 import '../../core/models.dart';
+import '../../core/support_contact.dart';
 import '../../state/app_state.dart';
 import '../../theme/palette.dart';
 import '../../widgets/feedback.dart';
@@ -205,6 +206,20 @@ class _OrderCardState extends State<OrderCard> {
               color: order.refundStatus == 'refunded' ? p.ok : p.warn,
             ),
           ],
+          const SizedBox(height: 10),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: OutlinedButton.icon(
+              onPressed: () => openSalesWhatsApp(context, api: AppScope.read(context).api),
+              icon: const Icon(Icons.storefront_outlined, size: 18),
+              label: const Text('قسم المبيعات'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: p.primary,
+                side: BorderSide(color: p.primary.withValues(alpha: 0.55)),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+              ),
+            ),
+          ),
           if (_open && address != null) ...<Widget>[
             const SizedBox(height: 8),
             _DetailLine(
